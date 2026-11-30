@@ -69,11 +69,98 @@
   function closeSheet() { $('#back').classList.remove('on'); $('#sheet').classList.remove('on'); stopMic(); }
 
   /* ───────── Dictado por voz ───────── */
+  let chatMic = null;
+  function startChatMic(btn, field, Recognition) {
+    const voice = window.VozLimpia;
+    const original = field.value;
+    const prefix = original && !/\s$/.test(original) ? original + ' ' : original;
+    let previous = '', current = '', lastValue = original;
+    let engine, timer, stopping = false;
+    const session = {finish, stop};
+    chatMic = session;
+
+    function render() {
+      if (!field.isConnected || field.value !== lastValue) return false;
+      const text = voice.clean(voice.merge(previous, current));
+      lastValue = text ? prefix + text : original;
+      if (field.value !== lastValue) {
+        field.value = lastValue;
+        field.dispatchEvent(new Event('input', {bubbles: true}));
+      }
+      return true;
+    }
+    function finish() {
+      if (chatMic !== session) return;
+      chatMic = null;
+      clearTimeout(timer);
+      observer.disconnect();
+      field.removeEventListener('beforeinput', finish);
+      if (engine) { try { engine.abort(); } catch {} }
+      btn.classList.remove('rec');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', 'Dictar');
+    }
+    function stop() {
+      if (stopping || !engine) { finish(); return; }
+      stopping = true;
+      try { engine.stop(); } catch { finish(); return; }
+      if (chatMic === session) timer = setTimeout(finish, 1200);
+    }
+    function listen() {
+      if (!field.isConnected) { finish(); return; }
+      try {
+        const recognition = new Recognition();
+        engine = recognition;
+        const active = () => chatMic === session && engine === recognition;
+        recognition.lang = 'es-MX';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.onresult = event => {
+          if (!active()) return;
+          current = voice.fromResults(event.results);
+          if (!render()) finish();
+        };
+        recognition.onerror = event => {
+          if (!active() || event.error === 'no-speech') return;
+          finish();
+          toast(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+            ? 'Permite el acceso al micrófono para dictar' : 'Se interrumpió el dictado. Toca el micrófono para continuar.');
+        };
+        recognition.onend = () => {
+          if (!active()) return;
+          engine = null;
+          if (stopping || !field.isConnected) { finish(); return; }
+          previous = voice.merge(previous, current);
+          current = '';
+          timer = setTimeout(listen, 250);
+        };
+        recognition.start();
+      } catch { finish(); toast('No se pudo iniciar el micrófono'); }
+    }
+    const observer = new MutationObserver(() => { if (!field.isConnected) finish(); });
+    observer.observe(document.getElementById('main'), {childList: true, subtree: true});
+    field.addEventListener('beforeinput', finish);
+    btn.classList.add('rec');
+    btn.setAttribute('aria-pressed', 'true');
+    btn.setAttribute('aria-label', 'Detener dictado');
+    listen();
+  }
+  document.addEventListener('submit', event => {
+    if (event.target.id === 'aiForm') chatMic?.finish();
+  }, true);
+  addEventListener('pagehide', () => chatMic?.finish());
   let rec = null;
-  function stopMic() { if (rec) { try { rec.stop(); } catch {} rec = null; } document.querySelectorAll('.rec').forEach(x => x.classList.remove('rec')); }
+  function stopMic() { chatMic?.finish(); if (rec) { try { rec.stop(); } catch {} rec = null; } document.querySelectorAll('.rec').forEach(x => x.classList.remove('rec')); }
   function mic(btn) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { toast('Tu navegador no permite dictar'); return; }
+    if (chatMic && btn.dataset.target === 'aiIn') { chatMic.stop(); return; }
+    if (chatMic) chatMic.finish();
     if (rec) { stopMic(); return; }
+    if (btn.dataset.target === 'aiIn') {
+      const field = $('#aiIn');
+      if (field) startChatMic(btn, field, SR);
+      return;
+    }
     const el = $('#' + btn.dataset.target); if (!el) return; const base = el.value ? el.value.replace(/\s*$/, ' ') : '';
     rec = new SR(); rec.lang = 'es-MX'; rec.continuous = true; rec.interimResults = true; btn.classList.add('rec');
     const VL = window.VozLimpia; let said = ''; // une el dictado sin duplicar lo que Android repite y al final quita muletillas y repeticiones
