@@ -593,7 +593,7 @@
 .ai-chatwrap{display:grid;grid-template-columns:1fr;gap:14px}
 .ai-list{display:none;padding:10px;max-height:62vh;overflow:auto;border-radius:20px}
 .ai-chatwrap.list-on .ai-list{display:block}.ai-chatwrap.list-on .ai-main{display:none}
-@media(min-width:1180px){.ai-chatwrap{grid-template-columns:250px 1fr}.ai-list{display:block;position:sticky;top:16px;align-self:start}.ai-chatwrap.list-on .ai-main{display:block}.ai-listbtn{display:none}}
+@media(min-width:1180px){.ai-chatwrap{grid-template-columns:minmax(0,1fr)}.ai-list{display:block;position:sticky;top:16px;align-self:start}.ai-chatwrap.list-on .ai-main{display:block}.ai-listbtn{display:none}}
 .ai-lhead{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 10px}.ai-lhead b{font-size:13px}
 .ai-citem{position:relative;display:block;width:100%;text-align:left;padding:10px 34px 10px 12px;border-radius:14px;transition:background .25s}.ai-citem:hover,.ai-citem.on{background:rgba(255,255,255,.06)}
 .ai-citem b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ai-citem small{color:var(--muted);font-size:11px}
