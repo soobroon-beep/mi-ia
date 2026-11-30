@@ -72,13 +72,24 @@
   let chatMic = null;
   function startChatMic(btn, field, Recognition) {
     const voice = window.VozLimpia;
+    const placeholder = field.placeholder;
+    const canRecord = !!(voice?.whisper && window.MediaRecorder && navigator.mediaDevices?.getUserMedia &&
+      (window.AudioContext || window.webkitAudioContext) && (window.OfflineAudioContext || window.webkitOfflineAudioContext));
+    if (!canRecord && !Recognition) { toast('Este navegador no admite el dictado por micrófono.'); return; }
+    const abort = new AbortController();
+    let stream, stopRecorder;
     const original = field.value;
     const prefix = original && !/\s$/.test(original) ? original + ' ' : original;
     let previous = '', current = '', lastValue = original;
     let engine, timer, stopping = false;
-    const session = {finish, stop};
+    const session = {finish, stop, recordingAudio: canRecord};
     chatMic = session;
 
+    function state(label) {
+      field.placeholder = label;
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+    }
     function render() {
       if (!field.isConnected || field.value !== lastValue) return false;
       const text = voice.clean(voice.merge(previous, current));
@@ -93,6 +104,11 @@
       if (chatMic !== session) return;
       chatMic = null;
       clearTimeout(timer);
+      abort.abort();
+      stopRecorder?.();
+      stream?.getTracks().forEach(track => track.stop());
+      field.placeholder = placeholder;
+      btn.title = 'Dictar';
       observer.disconnect();
       field.removeEventListener('beforeinput', finish);
       if (engine) { try { engine.abort(); } catch {} }
@@ -101,10 +117,75 @@
       btn.setAttribute('aria-label', 'Dictar');
     }
     function stop() {
+      if (session.recordingAudio) {
+        if (stopRecorder) stopRecorder();
+        else finish();
+        return;
+      }
       if (stopping || !engine) { finish(); return; }
       stopping = true;
       try { engine.stop(); } catch { finish(); return; }
       if (chatMic === session) timer = setTimeout(finish, 1200);
+    }
+    async function record() {
+      const chunks = [];
+      let recorder;
+      function release() { stream?.getTracks().forEach(track => track.stop()); }
+      function fail(message) {
+        if (chatMic !== session) return;
+        finish();
+        toast(message);
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({audio: {
+          echoCancellation: true, noiseSuppression: true, autoGainControl: true
+        }});
+        if (chatMic !== session) { release(); return; }
+        const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
+          .find(type => MediaRecorder.isTypeSupported?.(type));
+        recorder = new MediaRecorder(stream, mimeType ? {mimeType} : {});
+        recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+        recorder.onerror = () => fail('No se pudo grabar. Revisa el micrófono seleccionado en tu navegador.');
+        recorder.onstop = async () => {
+          release();
+          if (chatMic !== session) return;
+          state('Transcribiendo…');
+          try {
+            if (!chunks.length) { fail('No se recibió audio del micrófono.'); return; }
+            const samples = await voice.audioSamples(new Blob(chunks, {type: recorder.mimeType}));
+            const segment = 50 * 16000;
+            for (let i = 0; i < samples.length; i += segment) {
+              if (chatMic !== session) return;
+              const part = samples.subarray(Math.max(0, i - 16000), i + segment);
+              const timeout = setTimeout(() => abort.abort(), 45000);
+              let text;
+              try { text = await voice.whisper(voice.wavBase64(part), abort.signal); }
+              finally { clearTimeout(timeout); }
+              if (chatMic !== session) return;
+              current = voice.merge(current, text);
+              if (!render()) { finish(); return; }
+            }
+            if (!current) toast('No se detectaron palabras en la grabación.');
+            finish();
+          } catch { fail('No se pudo completar la transcripción del audio. Revisa tu conexión.'); }
+        };
+        stopRecorder = () => { if (recorder.state !== 'inactive') recorder.stop(); };
+        recorder.start(250);
+        state('Escuchando… Toca el micrófono para terminar.');
+      } catch (error) {
+        release();
+        if (chatMic !== session) return;
+        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+          fail('Permite el micrófono para Mi IA en los permisos del navegador.');
+        } else if (error.name === 'NotFoundError') {
+          fail('El navegador no encontró un micrófono conectado.');
+        } else if (Recognition) {
+          session.recordingAudio = false;
+          stopRecorder = null;
+          state('Detener dictado');
+          listen();
+        } else { fail('No se pudo abrir el micrófono. Revisa el dispositivo de entrada.'); }
+      }
     }
     function listen() {
       if (!field.isConnected) { finish(); return; }
@@ -143,16 +224,24 @@
     btn.classList.add('rec');
     btn.setAttribute('aria-pressed', 'true');
     btn.setAttribute('aria-label', 'Detener dictado');
-    listen();
+    if (canRecord) {
+      state('Abriendo micrófono…');
+      record();
+    } else listen();
   }
   document.addEventListener('submit', event => {
-    if (event.target.id === 'aiForm') chatMic?.finish();
+    if (event.target.id !== 'aiForm' || !chatMic) return;
+    if (chatMic.recordingAudio) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      chatMic.stop();
+    } else chatMic.finish();
   }, true);
   addEventListener('pagehide', () => chatMic?.finish());
   let rec = null;
   function stopMic() { chatMic?.finish(); if (rec) { try { rec.stop(); } catch {} rec = null; } document.querySelectorAll('.rec').forEach(x => x.classList.remove('rec')); }
   function mic(btn) {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { toast('Tu navegador no permite dictar'); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (chatMic && btn.dataset.target === 'aiIn') { chatMic.stop(); return; }
     if (chatMic) chatMic.finish();
     if (rec) { stopMic(); return; }
@@ -161,6 +250,7 @@
       if (field) startChatMic(btn, field, SR);
       return;
     }
+    if (!SR) { toast('Tu navegador no permite dictar'); return; }
     const el = $('#' + btn.dataset.target); if (!el) return; const base = el.value ? el.value.replace(/\s*$/, ' ') : '';
     rec = new SR(); rec.lang = 'es-MX'; rec.continuous = true; rec.interimResults = true; btn.classList.add('rec');
     const VL = window.VozLimpia; let said = ''; // une el dictado sin duplicar lo que Android repite y al final quita muletillas y repeticiones
