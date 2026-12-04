@@ -318,7 +318,7 @@
   }
   async function notify(title, body) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const o = {body, icon: 'icons/icon-192.png?v=3', badge: 'icons/icon-96.png?v=3', tag: 'nb-ai', renotify: true}; if (reg) reg.showNotification(title, o); else new Notification(title, o); } catch {}
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const o = {body, icon: MiIcon.src(192), badge: MiIcon.src(96), tag: 'nb-ai', renotify: true}; if (reg) reg.showNotification(title, o); else new Notification(title, o); } catch {}
   }
 
   /* ───────── Bots ───────── */
@@ -464,6 +464,8 @@
         <div class="set"><span class="lg lg-vx" style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:12px">VX</span><span class="bd"><b>VORTEX y Nova Bot Lab</b><small>${st('vortex')} · ${bots().length} bots</small></span></div>
         <button class="set" data-ai="openNB"><span class="bicon" style="width:34px;height:34px">${ic('brain')}</span><span class="bd"><b>Neural Brain · tus ${S.brains.length} cerebros</b><small>Su memoria vive ahí. Todo lo que les enseñas y lo que aprenden lo usa ${esc(aiName())}. Toca para abrirlo.</small></span>${ic('link')}</button></div>
       <div class="eyebrow">Avisos</div><div class="glass list"><div class="set"><span class="bicon" style="width:34px;height:34px">${ic('bolt')}</span><span class="bd"><b>Notificaciones</b><small>${perm === 'granted' ? 'Activadas: te avisa de alertas y de tu resumen diario.' : perm === 'denied' ? 'Bloqueadas en el navegador: actívalas en los permisos del sitio.' : perm === 'unsupported' ? 'Este navegador no permite avisos.' : 'Te avisa cuando un informe tiene una alerta.'}</small></span>${perm === 'default' ? '<button class="btn sm" data-ai="notif">Activar</button>' : ''}</div></div>
+      <div class="eyebrow">Icono de la app</div><div class="ai-icons">${MiIcon.list.map(([id, t, d]) => `<button class="glass ai-icon ${MiIcon.get() === id ? 'on' : ''}" data-ai="appIcon" data-id="${id}" aria-pressed="${MiIcon.get() === id}"><img src="${MiIcon.src(256, id)}" alt="" width="96" height="96"><b>${t}</b><small>${d}</small>${MiIcon.get() === id ? `<span class="ai-icon-ok">${ic('check')}</span>` : ''}</button>`).join('')}</div>
+      <p class="hint">${ic('info')}Se usa al instalar Mi iA. Si ya la tienes instalada y el icono de tu pantalla de inicio no cambia solo, desinstálala y vuelve a instalarla (Chrome → ⋮ → Agregar a la pantalla principal → Instalar).</p>
       <div class="eyebrow">Su personalidad</div>
       <div class="field"><label for="aiNameIn">Cómo se llama tu IA</label><input class="inp" id="aiNameIn" maxlength="24" value="${esc(aiName())}"></div>
       <div class="field"><label for="aiInstr">Cómo quieres que te hable y te ayude</label><textarea class="inp" id="aiInstr" rows="4" maxlength="1500" placeholder="Ej.: Háblame directo y con confianza. Recuérdame terminar lo que empiezo. En trading sé estricto con mis reglas.">${esc(X.core.instructions || '')}</textarea>
@@ -521,6 +523,7 @@
     if (k !== 'openRep') e.stopPropagation();
     switch (k) {
       case 'tab': C().closeSheet(); setTab(d.k); break;
+      case 'appIcon': MiIcon.set(d.id); paint(true); toast('Icono cambiado. Si no cambia en tu pantalla de inicio, reinstala la app'); break;
       case 'ask': C().closeSheet(); setTab('chat'); send(d.text); break;
       case 'openNB': window.open(NB_URL + (d.path || ''), '_blank', 'noopener'); break;
       case 'sug': send(d.text); break;

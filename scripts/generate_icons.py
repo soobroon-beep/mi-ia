@@ -1,52 +1,55 @@
 #!/usr/bin/env python3
-"""Regenera íconos de Mi iA a tamaño completo desde el diseño oficial."""
+"""Genera los iconos de Mi iA desde los 3 diseños de icons/src/.
+
+- burbuja (robot blanco con antenas de color) es el icono por defecto:
+  sus archivos también se copian a la raíz de icons/ (icon-192.png, etc.).
+- neon y clasico se pueden elegir en Conexiones → Icono de la app.
+Cada diseño queda en icons/<id>/ con todos los tamaños y su manifest-<id>.json.
+"""
+import json
 from pathlib import Path
-from base64 import b64encode
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ICONS = ROOT / "icons"
-SOURCE = ICONS / "mi-ia-source.webp"
+DEFAULT = "burbuja"
+IDS = ["burbuja", "neon", "clasico"]
+BG = (0, 0, 0)
+SIZES = (16, 32, 48, 64, 72, 96, 144, 192, 256, 384, 512)
 
-art = Image.open(SOURCE).convert("RGB")
-width, height = art.size
-side = min(width, height)
-left, top = (width - side) // 2, (height - side) // 2
-# Se elimina el pequeño margen oscuro que rodea el diseño, sin redibujarlo.
-border = round(side * 0.04)
-art = art.crop((left + border, top + border,
-                left + side - border, top + side - border))
 
-def resized(size):
-    return art.resize((size, size), Image.Resampling.LANCZOS)
+def build(name, out):
+    art = Image.open(ICONS / "src" / f"{name}.png").convert("RGB")
+    out.mkdir(parents=True, exist_ok=True)
+    res = lambda s: art.resize((s, s), Image.Resampling.LANCZOS)
+    for s in SIZES:
+        res(s).save(out / f"icon-{s}.png", optimize=True)
+    res(180).save(out / "apple-touch-icon.png", optimize=True)
+    # Maskable: fondo negro hasta el borde y el robot dentro de la zona segura,
+    # así Android no le corta las orejas ni las antenas (el fondo es negro, no se nota marco).
+    for s in (192, 512):
+        can = Image.new("RGB", (s, s), BG)
+        inner = round(s * 0.84)
+        can.paste(res(inner), ((s - inner) // 2, (s - inner) // 2))
+        can.save(out / f"maskable-{s}.png", optimize=True)
+    res(256).save(out / "favicon.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
 
-# Resoluciones específicas para pestañas, accesos directos y PWA.
-for size in (16, 32, 48, 64, 72, 96, 144, 192, 256, 384, 512):
-    resized(size).save(ICONS / f"icon-{size}.png", optimize=True)
-resized(180).save(ICONS / "apple-touch-icon.png", optimize=True)
 
-# IMPORTANTE: los iconos maskable NO deben llevar el fondo con dibujo
-# reducido al 76 %: Android añade su propia máscara, generando un marco negro.
-# Fondo completo hasta los bordes; Android recorta según la forma del launcher.
-for size in (192, 512):
-    resized(size).save(ICONS / f"maskable-{size}.png", optimize=True)
+for n in IDS:
+    build(n, ICONS / n)
+build(DEFAULT, ICONS)  # copia en la raíz: el icono por defecto
 
-resized(512).save(ICONS / "favicon.ico", format="ICO",
-                  sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
-
-# SVG consistente con el recorte de los PNG, sin rediseñar el gráfico.
-raw = Image.open(SOURCE)
-raw_side = min(raw.size)
-zoom = raw_side / (raw_side - 2 * round(raw_side * 0.04))
-extent = 512 * zoom
-offset = (extent - 512) / 2
-encoded = b64encode(SOURCE.read_bytes()).decode("ascii")
-svg = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">'
-    f'<image x="-{offset:.3f}" y="-{offset:.3f}" '
-    f'width="{extent:.3f}" height="{extent:.3f}" '
-    f'href="data:image/webp;base64,{encoded}"/>'
-    '</svg>\n'
-)
-(ICONS / "icon.svg").write_text(svg, encoding="utf-8")
-print("Iconos de Mi iA: sin margen extra y preparados en distintos tamaños.")
+# Manifests: uno por icono (el de por defecto es manifest.json)
+base = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+V = "v=5"
+for n in IDS:
+    p = "icons/" if n == DEFAULT else f"icons/{n}/"
+    m = dict(base)
+    m["icons"] = [{"src": f"{p}icon-{s}.png?{V}", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
+                  for s in SIZES if s >= 32] + \
+                 [{"src": f"{p}maskable-{s}.png?{V}", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "maskable"}
+                  for s in (192, 512)]
+    m["shortcuts"] = [dict(sc, icons=[{"src": f"{p}icon-96.png?{V}", "sizes": "96x96"}]) for sc in base["shortcuts"]]
+    fn = "manifest.json" if n == DEFAULT else f"manifest-{n}.json"
+    (ROOT / fn).write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print("Iconos listos:", ", ".join(IDS), "· por defecto:", DEFAULT)
