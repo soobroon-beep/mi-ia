@@ -19,13 +19,23 @@
 /* Icono elegido en Conexiones → Icono de la app (por defecto: burbuja, el robot blanco con antenas de color) */
 (function () {
   var ICONS = {burbuja: '', neon: 'neon', clasico: 'clasico'};
+  /* En PC (igual que VORTEX y Nova Hub): al instalar, en la barra de tareas, la pestaña y los favoritos
+     de Chrome sale solo el robot, sin fondo y grande. En el celular todo sigue igual. */
+  var PC = (function () { try { var u = navigator.userAgent || '', m = /Android|iPhone|iPad|iPod|Mobile/i.test(u) || (navigator.userAgentData && navigator.userAgentData.mobile) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); return !m && matchMedia('(pointer: fine)').matches; } catch (e) { return false; } })();
   function apply(id) {
     if (!(id in ICONS)) id = 'burbuja';
     var dir = ICONS[id] ? 'icons/' + ICONS[id] + '/' : 'icons/', v = '?v=5';
     var set = function (el, h) { var n = document.getElementById(el); if (n) n.setAttribute('href', h); };
-    set('lnkManifest', (ICONS[id] ? 'manifest-' + id + '.json' : 'manifest.json') + v);
-    set('lnkIcon32', dir + 'icon-32.png' + v); set('lnkIcon192', dir + 'icon-192.png' + v);
-    set('lnkFav', dir + 'favicon.ico' + v); set('lnkApple', dir + 'apple-touch-icon.png' + v);
+    if (PC) {
+      set('lnkManifest', 'manifest-pc-' + id + '.json' + v);
+      set('lnkIcon32', 'icons/pc/' + id + '-32.png' + v); set('lnkIcon192', 'icons/pc/' + id + '-192.png' + v);
+      set('lnkFav', 'icons/pc/' + id + '.ico' + v);
+    } else {
+      set('lnkManifest', (ICONS[id] ? 'manifest-' + id + '.json' : 'manifest.json') + v);
+      set('lnkIcon32', dir + 'icon-32.png' + v); set('lnkIcon192', dir + 'icon-192.png' + v);
+      set('lnkFav', dir + 'favicon.ico' + v);
+    }
+    set('lnkApple', dir + 'apple-touch-icon.png' + v);
     return id;
   }
   var cur = 'burbuja'; try { cur = localStorage.getItem('mi_ia_icon') || 'burbuja'; } catch (e) {}
