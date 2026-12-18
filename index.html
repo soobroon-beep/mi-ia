@@ -10,11 +10,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mi iA">
-<link rel="manifest" id="lnkManifest" href="manifest.json?v=5">
-<link rel="icon" type="image/png" sizes="32x32" id="lnkIcon32" href="icons/icon-32.png?v=5">
-<link rel="icon" type="image/png" sizes="192x192" id="lnkIcon192" href="icons/icon-192.png?v=5">
-<link rel="shortcut icon" id="lnkFav" href="icons/favicon.ico?v=5">
-<link rel="apple-touch-icon" sizes="180x180" id="lnkApple" href="icons/apple-touch-icon.png?v=5">
+<link rel="manifest" id="lnkManifest" href="manifest.json?v=6">
+<link rel="icon" type="image/png" sizes="32x32" id="lnkIcon32" href="icons/icon-32.png?v=6">
+<link rel="icon" type="image/png" sizes="192x192" id="lnkIcon192" href="icons/launch/icon-192.png?v=6">
+<link rel="shortcut icon" id="lnkFav" href="icons/favicon.ico?v=6">
+<link rel="apple-touch-icon" sizes="180x180" id="lnkApple" href="icons/apple-touch-icon.png?v=6">
 <script>
 /* Icono elegido en Conexiones → Icono de la app (por defecto: burbuja, el robot blanco con antenas de color) */
 (function () {
@@ -24,7 +24,7 @@
   var PC = (function () { try { var u = navigator.userAgent || '', m = /Android|iPhone|iPad|iPod|Mobile/i.test(u) || (navigator.userAgentData && navigator.userAgentData.mobile) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); return !m && matchMedia('(pointer: fine)').matches; } catch (e) { return false; } })();
   function apply(id) {
     if (!(id in ICONS)) id = 'burbuja';
-    var dir = ICONS[id] ? 'icons/' + ICONS[id] + '/' : 'icons/', v = '?v=5';
+    var dir = ICONS[id] ? 'icons/' + ICONS[id] + '/' : 'icons/', v = '?v=6';
     var set = function (el, h) { var n = document.getElementById(el); if (n) n.setAttribute('href', h); };
     if (PC) {
       set('lnkManifest', 'manifest-pc-' + id + '.json' + v);
@@ -32,7 +32,7 @@
       set('lnkFav', 'icons/pc/' + id + '.ico' + v);
     } else {
       set('lnkManifest', (ICONS[id] ? 'manifest-' + id + '.json' : 'manifest.json') + v);
-      set('lnkIcon32', dir + 'icon-32.png' + v); set('lnkIcon192', dir + 'icon-192.png' + v);
+      set('lnkIcon32', dir + 'icon-32.png' + v); set('lnkIcon192', dir + 'launch/icon-192.png' + v);
       set('lnkFav', dir + 'favicon.ico' + v);
     }
     set('lnkApple', dir + 'apple-touch-icon.png' + v);
