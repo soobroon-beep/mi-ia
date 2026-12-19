@@ -14,7 +14,7 @@ App instalable (PWA) con su propio icono. Te conoce por **todo** lo que guarda t
 ## Cómo está armada
 - **Una sola memoria**: Mi iA usa el mismo proyecto de Firebase que Neural Brain (`neural-brain-148a4`, `users/{uid}/brains/_core`). No tiene base propia.
 - **Una sola lógica**: los prompts y el aprendizaje viven en Neural Brain (`ai-core-lib.js`, `brain-learn.js`, `graphs.js`) y esta app los carga desde ahí; el aprendizaje nocturno también corre allá (`scripts/learn.js`).
-- `index.html` + `shell.js` (cuenta, datos, navegación) · `app.js` (la IA) · `base.css` (el mismo diseño de Neural Brain) + `app.css` · `sw.js` · `manifest.json` (+ `manifest-neon.json`, `manifest-clasico.json`) · `icons/`.
+- `index.html` + `shell.js` (cuenta, datos, navegación) · `app.js` (la IA) · `base.css` (sistema visual de app de IA: grafito, tipografía editorial, acento aurora) + `app.css` · `sw.js` · `manifest.json` (+ `manifest-neon.json`, `manifest-clasico.json`) · `icons/`.
 
 
 

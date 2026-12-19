@@ -35,6 +35,7 @@
     logout:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', check:'<path d="m5 12 5 5 9-10"/>'
   };
   Object.assign(P, {grow: '<circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><path d="M12 1.8v2M12 20.2v2M1.8 12h2M20.2 12h2"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', ai: '<path d="M11 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 14.5c.3 1.9 1.2 2.8 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.2 2.7-1.1 3-3z"/>'});
+  Object.assign(P, {side: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>', menu: '<path d="M4 7h16M4 12h16M4 17h10"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'});
   const ic = (k, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.8}" stroke-linecap="round" stroke-linejoin="round">${P[k] || P.brain}</svg>`;
 
   const S = {user: null, ready: false, brains: [], notes: {}, events: [], evLimit: 600, conn: {novahub: true, vortex: true}, status: {}};
@@ -65,7 +66,7 @@
     }
     if (ul) out.push('</ul>'); return '<div class="md">' + out.join('') + '</div>';
   }
-  function openSheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#back').classList.add('on'); $('#sheet').classList.add('on'); setTimeout(() => { const t = $('#sheet textarea, #sheet input'); if (t && innerWidth > 720) t.focus(); }, 300); }
+  function openSheet(html) { $('#sheet').innerHTML = '<button class="ib sx" data-act="closeSheet" aria-label="Cerrar">' + ic('x') + '</button>' + html; $('#back').classList.add('on'); $('#sheet').classList.add('on'); setTimeout(() => { const t = $('#sheet textarea, #sheet input'); if (t && innerWidth > 720) t.focus(); }, 300); }
   function closeSheet() { $('#back').classList.remove('on'); $('#sheet').classList.remove('on'); stopMic(); }
 
   /* ───────── Dictado por voz ───────── */
@@ -288,43 +289,50 @@
   const DOCK = [['chat', 'Chat', 'chat'], ['grow', 'Crecer', 'grow'], ['watch', 'Vigila', 'target'], ['bots', 'Bots', 'bot'], ['more', 'Más', 'more']];
   function render() {
     const m = $('#main'), side = $('#side'), dock = $('#dock'); if (!S.ready) return;
-    if (!S.user) { dock.hidden = true; side.innerHTML = ''; m.innerHTML = welcome(); document.body.classList.remove('in'); return; }
-    document.body.classList.add('in'); dock.hidden = false;
-    dock.innerHTML = DOCK.map(([k, t, i]) => `<button data-nav="${k}">${ic(i)}<span>${t}</span></button>`).join('');
-    side.innerHTML = `<div class="side-brand"><img src="${MiIcon.src(192)}" data-appicon="192" alt="" width="42" height="42" class="brandimg"><div><b>Mi iA</b><small>Tu IA personal</small></div></div>
-      ${NAV.map(([k, t, i]) => `<button class="side-nav" data-nav="${k}">${ic(i)}${t}</button>`).join('')}
+    if (!S.user) { dock.hidden = true; side.innerHTML = ''; m.innerHTML = welcome(); document.body.classList.remove('in', 'drawer'); return; }
+    document.body.classList.add('in'); dock.hidden = true;
+    try { document.body.classList.toggle('side-off', localStorage.getItem('mi_side_off') === '1' && innerWidth > 900); } catch {}
+    side.innerHTML = `<div class="side-brand"><img src="${MiIcon.src(192)}" data-appicon="192" alt="" width="28" height="28"><b>Mi iA<small>TU IA PERSONAL</small></b><button class="ib" data-mi="sideToggle" aria-label="Ocultar barra lateral" title="Ocultar barra lateral">${ic('side')}</button></div>
+      <button class="side-new" data-ai="newChat">${ic('edit')}Nueva conversación</button>
+      <div class="side-navs">${NAV.filter(n => n[0] !== 'chat').map(([k, t, i]) => `<button class="side-nav" data-nav="${k}">${ic(i)}<span>${t}</span></button>`).join('')}</div>
       <div class="side-sep">Conversaciones</div><div class="ai-chatlist side-chats"></div>
-      <div class="side-foot"><button class="side-nav" data-mi="nb">${ic('brain')}Abrir Neural Brain</button><div class="side-user" id="sideUser"></div></div>`;
+      <div class="side-foot"><button class="side-nav" data-mi="nb">${ic('net')}<span>Abrir Neural Brain</span></button><button class="side-user" id="sideUser" data-mi="menu"></button></div>`;
     m.innerHTML = '<div id="aiRoot" class="view"></div>';
     sideInfo();
     if (window.AICore) { AICore.attach(); AICore.setTab(start()); }
   }
   function start() { try { const q = new URLSearchParams(location.search), t = q.get('tab'); if (q.get('new')) { localStorage.removeItem('nb_ai_chat'); return 'chat'; } if (t) return t; } catch {} return localStorage.getItem('nb_ai_tab') || 'chat'; }
-  function sideInfo() { const el = $('#sideUser'); if (!el || !S.user) return; el.innerHTML = `<img src="${esc(S.user.photoURL || MiIcon.src(96))}" alt="" width="32" height="32"><span><b>${esc(S.user.displayName || 'Tu cuenta')}</b><small>${S.brains.length} cerebros · ${S.events.length} recuerdos</small></span><button class="mini" data-mi="logout" title="Salir">${ic('logout')}</button>`; }
-  function nav(k) { document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === k || (b.dataset.nav === 'more' && ['mem', 'conn', 'guide'].includes(k)))); if (window.AICore) AICore.badge(); }
+  function sideInfo() { const el = $('#sideUser'); if (!el || !S.user) return; el.innerHTML = `<img src="${esc(S.user.photoURL || MiIcon.src(96))}" alt="" width="30" height="30" referrerpolicy="no-referrer"><span><b>${esc(S.user.displayName || 'Tu cuenta')}</b><small>${S.brains.length} cerebros · ${S.events.length} recuerdos</small></span>${ic('more')}`; }
+  function nav(k) { document.body.classList.remove('drawer'); document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === k || (b.dataset.nav === 'more' && ['mem', 'conn', 'guide'].includes(k)))); if (window.AICore) AICore.badge(); }
   function more() {
-    const it = (k, i, t, d) => `<button class="set" data-ai="tab" data-k="${k}"><span class="bicon" style="width:38px;height:38px">${ic(i)}</span><span class="bd"><b>${t}</b><small>${d}</small></span></button>`;
-    openSheet(`<h2>Más</h2><div class="glass list" style="margin-top:12px">${it('mem', 'brain', 'Memoria', 'Lo que sabe de ti y lo que recuerda')}${it('conn', 'link', 'Conexiones', 'Tus apps, Google, avisos, su personalidad y el icono')}${it('guide', 'book', 'Guía', 'Cómo funciona todo, hecha para ti')}
-      <button class="set" data-mi="nb"><span class="bicon" style="width:38px;height:38px">${ic('net')}</span><span class="bd"><b>Abrir Neural Brain</b><small>Tus cerebros, enseñanzas y recuerdos</small></span>${ic('link')}</button>
-      <button class="set" data-mi="logout"><span class="bicon" style="width:38px;height:38px">${ic('logout')}</span><span class="bd"><b>Salir</b><small>${esc(S.user.email || '')}</small></span></button></div>`);
+    const it = (k, i, t, d) => `<button class="set" data-ai="tab" data-k="${k}"><span class="bicon">${ic(i)}</span><span class="bd"><b>${t}</b><small>${d}</small></span></button>`;
+    openSheet(`<h2>${esc(S.user.displayName || 'Tu cuenta')}</h2><div class="sub">${esc(S.user.email || '')}</div><div class="glass list" style="margin-top:12px">${it('conn', 'link', 'Conexiones y ajustes', 'Tus apps, Google, avisos, su personalidad y el icono')}${it('guide', 'book', 'Guía', 'Cómo funciona, con tus propios datos')}
+      <button class="set" data-mi="nb"><span class="bicon">${ic('net')}</span><span class="bd"><b>Abrir Neural Brain</b><small>Tus cerebros, enseñanzas y recuerdos</small></span>${ic('link')}</button>
+      <button class="set" data-mi="logout"><span class="bicon">${ic('logout')}</span><span class="bd"><b>Cerrar sesión</b><small>${esc(S.user.email || '')}</small></span></button></div>`);
   }
   function welcome() {
-    const f = (i, t, d) => `<div class="glass"><span class="bicon">${ic(i)}</span><span><b>${t}</b>${d}</span></div>`;
-    return `<div class="welcome view"><div class="wl-orb"><img src="${MiIcon.src(512)}" data-appicon="512" alt="" width="132" height="132"></div><h1>Mi iA</h1>
-      <p>Tu IA personal. Te conoce por todo lo que guarda tu Neural Brain, aprende de cada conversación y crece contigo.</p>
-      <div class="steps">${f('chat', 'Platica', ' · con historial; responde con tus proyectos, tus bots y tu agenda')}${f('target', 'Vigila', ' · lo que le pidas, con informes y alertas')}${f('bot', 'Tus bots', ' · cuál mejora, cuál no y qué probar')}${f('grow', 'Crece', ' · un núcleo que se hace más grande mientras más sabe')}</div>
+    const f = (i, t, d) => `<div>${ic(i)}<span><b>${t}</b> — ${d}</span></div>`;
+    return `<div class="welcome view"><div class="wl-l"><div class="wl-brand"><img src="${MiIcon.src(192)}" data-appicon="192" alt="">Mi iA</div>
+      <h1>Una IA que <em>de verdad</em> te conoce.</h1>
+      <p>Tu IA personal. Lee todo lo que guarda tu Neural Brain, aprende de cada conversación y crece contigo.</p>
+      <div class="wl-feats">${f('chat', 'Platica', 'responde con tus proyectos, tus bots y tu agenda')}${f('target', 'Vigila', 'lo que le pidas, con informes y alertas')}${f('bot', 'Tus bots', 'cuál mejora, cuál no y qué probar')}${f('grow', 'Crece', 'cada cosa que aprende la hace más lista')}</div>
       <button class="gbtn" data-mi="login"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar con Google</button>
-      <p style="font-size:12px">Usa la misma cuenta de Neural Brain, Nova Hub y VORTEX.</p></div>`;
+      <small>Usa la misma cuenta de Neural Brain, Nova Hub y VORTEX.</small></div>
+      <div class="wl-r"><div class="wl-orb"><div class="mark"></div></div><div class="wl-quote">«Mientras más me cuentas, mejor te ayudo.»</div></div></div>`;
   }
 
   /* ───────── Eventos del armazón ───────── */
   document.addEventListener('click', async e => {
+    if (e.target.id === 'scrim') { document.body.classList.remove('drawer'); return; }
     const t = e.target.closest('[data-nav],[data-mi],[data-act]'); if (!t) { if (e.target.id === 'back') closeSheet(); return; }
     const d = t.dataset;
     if (d.nav) { if (d.nav === 'more') return more(); closeSheet(); if (window.AICore) AICore.setTab(d.nav); return; }
     if (d.act === 'mic') return mic(t);
     if (d.act === 'closeSheet') return closeSheet();
     if (d.mi === 'nb') return window.open(NB_URL, '_blank', 'noopener');
+    if (d.mi === 'drawer') { if (innerWidth > 900) { document.body.classList.remove('side-off'); try { localStorage.setItem('mi_side_off', '0'); } catch {} } else document.body.classList.toggle('drawer'); return; }
+    if (d.mi === 'sideToggle') { if (innerWidth > 900) { document.body.classList.add('side-off'); try { localStorage.setItem('mi_side_off', '1'); } catch {} } else document.body.classList.remove('drawer'); return; }
+    if (d.mi === 'menu') { document.body.classList.remove('drawer'); return more(); }
     if (d.mi === 'logout') { if (confirm('¿Salir de Mi iA?')) { closeSheet(); await firebase.auth().signOut(); } return; }
     if (d.mi === 'login') {
       if (window.self !== window.top) { toast('Abre Mi iA en una pestaña nueva para iniciar sesión'); return; }
@@ -334,20 +342,6 @@
     }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) closeSheet(); });
-
-  /* ───────── Red neuronal de fondo ───────── */
-  (function net() {
-    const c = $('#net'), x = c.getContext('2d'); let W, H, pts = [], raf = 0, last = 0;
-    function size() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * d; c.height = H * d; x.setTransform(d, 0, 0, d, 0, 0); const n = Math.round(Math.min(48, W * H / 28000)); pts = Array.from({length: n}, () => ({x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .16, vy: (Math.random() - .5) * .16})); }
-    function frame(t) {
-      raf = requestAnimationFrame(frame); if (t - last < 33) return; last = t; x.clearRect(0, 0, W, H);
-      for (const p of pts) { p.x += p.vx; p.y += p.vy; if (p.x < 0 || p.x > W) p.vx *= -1; if (p.y < 0 || p.y > H) p.vy *= -1; }
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 150) { x.strokeStyle = `rgba(150,130,255,${(1 - d / 150) * .14})`; x.lineWidth = 1; x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } }
-      x.fillStyle = 'rgba(190,175,255,.5)'; for (const p of pts) { x.beginPath(); x.arc(p.x, p.y, 1.3, 0, 7); x.fill(); }
-    }
-    size(); addEventListener('resize', size);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { raf = requestAnimationFrame(frame); document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(raf); else raf = requestAnimationFrame(frame); }); }
-  })();
 
   window.MI = {NB_URL, nav, core: () => ({db: () => db, U, S, L: window.BrainLearn, ic, md, toast, ago, firstName, openSheet, closeSheet, saveBrain, notesOf, eventsOf, go() {}, render: () => window.AICore && AICore.paint()})};
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

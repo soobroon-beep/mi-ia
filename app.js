@@ -88,35 +88,48 @@
     }
     const y = full ? 0 : scrollY;
     root.dataset.aitab = X.tab;
-    root.innerHTML = header() + `<div class="ai-body ai-${X.tab}">${({chat: chatTab, grow: growTab, watch: watchTab, bots: botsTab, mem: memTab, conn: connTab, guide: guideTab})[X.tab]()}</div>`;
+    root.innerHTML = header() + `<div class="ai-body ai-${X.tab}">${X.tab === 'chat' ? '' : pageHead()}${({chat: chatTab, grow: growTab, watch: watchTab, bots: botsTab, mem: memTab, conn: connTab, guide: guideTab})[X.tab]()}</div>`;
     if (X.tab === 'chat') paintLog(true);
     if (X.tab === 'grow') { root.dataset.sig = growSig(); mountGrow(); }
     if (!full) scrollTo(0, y);
   }
   const TITLES = {chat: '', grow: 'Crecimiento', watch: 'Vigilancias', bots: 'Tus bots', mem: 'Memoria', conn: 'Conexiones', guide: 'Tu guía'};
+  const DESCS = {grow: 'Cuánto sabe de ti y cómo ha crecido con el tiempo.', watch: 'Lo que vigila por ti, con sus informes y alertas.', bots: 'Cómo va cada bot de Nova Bot Lab y las mejoras que propone.', mem: 'Tu perfil y todo lo que recuerda de ti.', conn: 'Tus apps, Google, avisos y su personalidad.', guide: 'Cómo funciona, explicado con tus propios datos.'};
+  const pageHead = () => `<div class="ai-pagehead"><h1>${esc(TITLES[X.tab])}</h1><p>${esc(DESCS[X.tab] || '')}</p></div>`;
+  const mark = (think) => `<div class="mark ${think ? 'think' : ''}"></div>`;
   function header() {
-    const st = stats(), on = connCount(), t = TITLES[X.tab];
-    return `<div class="ai-head"><button class="ai-av" data-ai="tab" data-k="grow" aria-label="Ver cómo crece">${orbMini(st.size)}</button><div class="grow"><h1>${t ? esc(t) : esc(aiName())}</h1><p><span class="ai-live ${on.ok ? 'ok' : ''}"></span>${t ? esc(aiName()) + ' · ' : ''}nivel ${st.level} · ${esc(st.stage)} · ${on.n} de ${on.of} conexiones activas</p></div>
-      ${X.tab === 'chat' ? `<button class="ib ai-listbtn" data-ai="toggleList" aria-label="Conversaciones" title="Conversaciones">${ic('clock')}</button><button class="ib" data-ai="newChat" aria-label="Nueva conversación" title="Nueva conversación">${ic('plus', 2.2)}</button>` : ''}</div>`;
+    const st = stats(), on = connCount(), t = TITLES[X.tab], cur = X.tab === 'chat' && X.cur && X.chats.find(c => c.id === X.cur);
+    return `<div class="ai-head"><button class="ib ai-menu" data-mi="drawer" aria-label="Menú">${ic('menu')}</button>
+      <button class="ai-av" data-ai="tab" data-k="grow" aria-label="Ver cómo crece">${mark(X.busy)}</button>
+      <div class="ai-ht"><b>${esc(t || (cur ? cur.title || 'Conversación' : aiName()))}</b><small>${esc(aiName())} · nivel ${st.level} · ${esc(st.stage)}</small></div><span class="sp"></span>
+      <button class="ai-pill" data-ai="tab" data-k="conn" title="Conexiones"><span class="ai-live ${on.ok ? 'ok' : ''}"></span>${on.n} de ${on.of} conectadas</button>
+      ${X.tab === 'chat' ? `<button class="ib" data-ai="newChat" aria-label="Nueva conversación" title="Nueva conversación">${ic('edit')}</button>` : ''}</div>`;
   }
   function connCount() { // Nova Hub, VORTEX, cerebros, Google Calendar, Gmail
     const S = C().S, fresh = a => S.conn[a] !== false && S.status[a] && Date.now() - S.status[a].at < 12 * 3600e3;
     const list = [fresh('novahub'), fresh('vortex'), S.brains.length > 0, !!(X.core.gcal && Date.now() - X.core.gcal.at < 3 * 864e5), !!(X.core.gmail && Date.now() - X.core.gmail.at < 3 * 864e5)];
     return {n: list.filter(Boolean).length, of: list.length, ok: list[0] || list[1]};
   }
-  const orbMini = s => `<svg viewBox="0 0 60 60" width="52" height="52" aria-hidden="true"><defs><radialGradient id="aoG" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a4ff"/><stop offset="1" stop-color="#5426d1" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="30" cy="30" r="${(14 + s * 12).toFixed(1)}" fill="url(#aoG)" class="ao-core"/><circle cx="30" cy="30" r="27" fill="none" stroke="rgba(170,150,255,.35)" stroke-dasharray="2 5" class="ao-ring"/></svg>`;
+  const orbMini = () => mark();
 
   /* ───────── Chat ───────── */
   const SUG = ['¿Cómo van mis proyectos esta semana?', '¿Cuál de mis bots va mejorando y cuál no?', '¿Qué tengo en mi agenda estos días?', 'Vigila mis bots y avísame si alguno empeora',
     '¿Qué errores repito al operar?', '¿En qué debería enfocarme hoy?', 'Mándame un resumen de cómo van las cosas', '¿Qué sabes de mí?'];
+  const SUG_IC = ['rocket', 'bot', 'clock', 'target', 'chart', 'spark', 'book', 'brain'];
   function chatTab() {
-    return `<div class="ai-chatwrap"><div class="ai-main"><div class="chat ai-log" id="aiLog"></div>
-      <div class="sugg" id="aiSugg">${SUG.map(q => `<button class="chip" data-ai="sug" data-text="${esc(q)}">${esc(q)}</button>`).join('')}</div></div></div>
-      <form class="askbar" id="aiForm"><button type="button" class="ib" data-act="mic" data-target="aiIn" aria-label="Dictar">${ic('mic')}</button><textarea id="aiIn" rows="1" placeholder="Escríbele a ${esc(aiName())}…"></textarea><button class="ib send" aria-label="Enviar">${ic('send', 2.2)}</button></form>`;
+    const c = C(), S = c.S, srcs = [S.brains.length ? S.brains.length + ' cerebros' : '', 'Nova Hub', 'VORTEX', X.core.gcal ? 'agenda' : ''].filter(Boolean).join(' · ');
+    return `<div class="ai-log" id="aiLog"></div>
+      <form class="ai-composer" id="aiForm"><div class="cbox"><textarea id="aiIn" rows="1" placeholder="Escríbele a ${esc(aiName())}…"></textarea>
+        <div class="cbar"><button type="button" class="ib" data-act="mic" data-target="aiIn" aria-label="Dictar" title="Dictar">${ic('mic')}</button><span class="cctx">${ic('brain')}Con ${esc(srcs)}</span><span class="sp"></span><button class="send" aria-label="Enviar">${ic('send', 2.2)}</button></div></div></form>
+      <div class="sugg" id="aiSugg">${SUG.slice(0, 6).map((q, i) => `<button data-ai="sug" data-text="${esc(q)}">${ic(SUG_IC[i] || 'chat')}<span>${esc(q)}</span></button>`).join('')}</div>`;
   }
   function listHTML() {
-    return `<div class="ai-lhead"><b>Conversaciones</b><button class="chip" data-ai="newChat">${ic('plus')}Nueva</button></div>` + (X.chats.length ? X.chats.map(c => `<button class="ai-citem ${c.id === X.cur ? 'on' : ''}" data-ai="openChat" data-id="${esc(c.id)}"><b>${esc(c.title || 'Conversación')}</b><small>${C().ago(c.updatedAt)} · ${c.count || 0} mensajes</small><span class="ai-cdel" data-ai="delChat" data-id="${esc(c.id)}" title="Borrar">${ic('trash')}</span></button>`).join('') : '<p class="hint" style="padding:0 6px">Aquí quedan guardadas tus conversaciones. Todo lo que hablan le sirve para conocerte mejor.</p>');
+    if (!X.chats.length) return '<p class="hint" style="padding:0 10px">Aquí quedan tus conversaciones. Todo lo que hablan le sirve para conocerte mejor.</p>';
+    const day = 864e5, t0 = new Date(); t0.setHours(0, 0, 0, 0); const T = t0.getTime();
+    const grp = at => at >= T ? 'Hoy' : at >= T - day ? 'Ayer' : at >= T - 7 * day ? 'Últimos 7 días' : at >= T - 30 * day ? 'Últimos 30 días' : 'Anteriores';
+    let g = '', out = '';
+    for (const ch of X.chats.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))) { const k = grp(ch.updatedAt || 0); if (k !== g) { out += `<div class="ai-lgroup">${k}</div>`; g = k; } out += `<button class="ai-citem ${ch.id === X.cur ? 'on' : ''}" data-ai="openChat" data-id="${esc(ch.id)}"><b>${esc(ch.title || 'Conversación')}</b><span class="ai-cdel" data-ai="delChat" data-id="${esc(ch.id)}" title="Borrar">${ic('trash')}</span></button>`; }
+    return out;
   }
   function paintList() { for (const el of document.querySelectorAll('.ai-chatlist')) el.innerHTML = listHTML(); }
   async function loadMsgs(id) {
@@ -127,13 +140,15 @@
   }
   function paintLog(scroll) {
     const log = $('#aiLog'); if (!log) return; const arr = X.cur ? X.msgs[X.cur] || [] : []; if (X.cur && !X.msgs[X.cur]) loadMsgs(X.cur);
+    const body = log.closest('.ai-chat'); if (body) body.classList.toggle('is-empty', !arr.length);
     const sg = $('#aiSugg'); if (sg) sg.hidden = arr.length > 0;
-    const md = C().md;
-    log.innerHTML = arr.length ? arr.map(m => m.role === 'user' ? `<div class="msg user">${esc(m.content)}</div>` : `<div class="glass msg ai ${m.typing ? 'typing' : ''}" data-mid="${esc(m.id || '')}">${m.typing ? `<span class="dots"><i></i><i></i><i></i></span><small class="ai-think">${esc(m.status || 'Pensando con todo lo que sé de ti…')}</small>` : md(m.content)}
+    const md = C().md, h = new Date().getHours(), hi = h < 6 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches', fn = C().firstName();
+    log.innerHTML = arr.length ? arr.map(m => m.role === 'user' ? `<div class="msg user">${esc(m.content)}</div>` : `<div class="msg ai ${m.typing ? 'typing' : ''}" data-mid="${esc(m.id || '')}"><div class="ai-avatar">${mark(m.typing)}</div><div class="ai-content">
+        <div class="ai-mname">${esc(aiName())}${m.model && !m.typing ? `<small>${esc(String(m.model).split('/').pop().slice(0, 28))}</small>` : ''}</div>
+        ${m.typing ? `<span class="ai-think ai-shimmer">${esc(m.status || 'Pensando con todo lo que sé de ti…')}</span>` : md(m.content)}
         ${(m.actions || []).map((a, i) => actionCard(m, a, i)).join('')}
-        ${!m.typing && m.id ? `<div class="ai-mfoot">${m.learned ? `<span class="chip tiny live" title="${esc((m.learnedText || []).join(' · '))}"><i></i>Aprendí ${m.learned === 1 ? 'algo nuevo' : m.learned + ' cosas nuevas'} de ti</span>` : ''}<span class="sp"></span>
-          <button class="mini ${m.fb === 1 ? 'on' : ''}" data-ai="fb" data-v="1" title="Buena respuesta">${thumb(true)}</button><button class="mini ${m.fb === -1 ? 'on' : ''}" data-ai="fb" data-v="-1" title="Mala respuesta">${thumb(false)}</button></div>` : ''}</div>`).join('')
-      : `<div class="ai-hello"><div class="ai-hello-orb">${orbMini(stats().size)}</div><b>Hola${C().firstName() ? ', ' + esc(C().firstName()) : ''}. Soy ${esc(aiName())}.</b><span>Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. Pregúntame lo que quieras, pídeme que vigile algo o que te mande un resumen. Cada conversación me hace conocerte mejor.</span></div>`;
+        ${!m.typing && m.id ? `<div class="ai-mfoot"><button class="mini" data-ai="copy" title="Copiar">${ic('copy')}</button><button class="mini ${m.fb === 1 ? 'on' : ''}" data-ai="fb" data-v="1" title="Buena respuesta">${thumb(true)}</button><button class="mini ${m.fb === -1 ? 'on' : ''}" data-ai="fb" data-v="-1" title="Mala respuesta">${thumb(false)}</button><span class="sp"></span>${m.learned ? `<span class="chip tiny live" title="${esc((m.learnedText || []).join(' · '))}"><i></i>Aprendí ${m.learned === 1 ? 'algo nuevo' : m.learned + ' cosas nuevas'} de ti</span>` : ''}</div>` : ''}</div></div>`).join('')
+      : `<div class="ai-hello"><div class="ai-avatar">${mark()}</div><h2>${hi}${fn ? `, <em>${esc(fn)}</em>` : ''}</h2><p>Soy ${esc(aiName())}. Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. ¿En qué te ayudo hoy?</p></div>`;
     if (scroll && arr.length) setTimeout(() => scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}), 40);
   }
   const thumb = up => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${up ? '' : 'style="transform:rotate(180deg)"'}><path d="M7 10v11H4V10z"/><path d="M7 10l4-7c1.7 0 2.8 1.3 2.4 3L13 9h6a2 2 0 0 1 2 2.3l-1.3 7.4A2.5 2.5 0 0 1 17.2 21H7"/></svg>`;
@@ -527,6 +542,7 @@
       case 'ask': C().closeSheet(); setTab('chat'); send(d.text); break;
       case 'openNB': window.open(NB_URL + (d.path || ''), '_blank', 'noopener'); break;
       case 'sug': send(d.text); break;
+      case 'copy': { const mid = t.closest('[data-mid]').dataset.mid, m = (X.msgs[X.cur] || []).find(x => x.id === mid); if (m && navigator.clipboard) navigator.clipboard.writeText(m.content || '').then(() => toast('Copiado')).catch(() => {}); break; }
       case 'newChat': X.cur = null; localStorage.removeItem(KEY + '_chat'); C().closeSheet(); setTab('chat'); setTimeout(() => { const i = $('#aiIn'); if (i && innerWidth > 720) i.focus(); }, 60); break;
       case 'toggleList': C().openSheet(`<div class="ai-chatlist ai-sheetlist">${listHTML()}</div>`); break;
       case 'openChat': if (e.target.closest('[data-ai="delChat"]')) break; X.cur = d.id; localStorage.setItem(KEY + '_chat', X.cur); C().closeSheet(); if (X.tab !== 'chat') setTab('chat'); else { paintList(); paintLog(true); } break;
@@ -573,7 +589,7 @@
   document.addEventListener('submit', e => { if (e.target.id === 'aiForm') { e.preventDefault(); const i = $('#aiIn'), q = i.value; i.value = ''; i.style.height = 'auto'; send(q); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'aiIn' && e.key === 'Enter' && !e.shiftKey && innerWidth > 720) { e.preventDefault(); $('#aiForm').requestSubmit(); } });
   document.addEventListener('input', e => {
-    if (e.target.id === 'aiIn') { e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; }
+    if (e.target.id === 'aiIn') { e.target.style.height = 'auto'; e.target.style.height = Math.min(200, e.target.scrollHeight) + 'px'; }
     if (e.target.id === 'aiMemQ') { X.q = e.target.value; clearTimeout(X.qT); X.qT = setTimeout(() => { paint(); const i = $('#aiMemQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); }
   });
   document.addEventListener('change', e => {
@@ -584,52 +600,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && X.uid) { X.autoRan = false; autoRun(); if (gTok()) googleSync(true); } });
 
   /* ───────── Estilos ───────── */
-  const css = `
-.ai-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}.ai-head h1{font-size:24px;letter-spacing:-.6px;margin:0}.ai-head p{margin:3px 0 0;color:var(--muted);font-size:12.5px}.ai-head .grow{flex:1;min-width:0}
-.ai-av{width:52px;height:52px;flex:0 0 52px;filter:drop-shadow(0 6px 18px rgba(130,100,255,.55))}
-.ao-core{animation:aoPulse 3.6s ease-in-out infinite;transform-origin:30px 30px}.ao-ring{animation:aoSpin 14s linear infinite;transform-origin:30px 30px}
-@keyframes aoPulse{50%{transform:scale(1.08)}}@keyframes aoSpin{to{transform:rotate(360deg)}}
-.aiseg .segdot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#ff6b81;box-shadow:0 0 8px #ff6b81}
-.aibadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:#ff6b81;color:#fff;font:700 10px/16px Inter,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 10px rgba(255,107,129,.6)}
-#dock button,.side-nav{position:relative}
-.side-nav .aibadge{left:auto;right:14px;top:50%;transform:translateY(-50%)}
-.ai-chatwrap{display:grid;grid-template-columns:1fr;gap:14px}
-.ai-list{display:none;padding:10px;max-height:62vh;overflow:auto;border-radius:20px}
-.ai-chatwrap.list-on .ai-list{display:block}.ai-chatwrap.list-on .ai-main{display:none}
-@media(min-width:1180px){.ai-chatwrap{grid-template-columns:minmax(0,1fr)}.ai-list{display:block;position:sticky;top:16px;align-self:start}.ai-chatwrap.list-on .ai-main{display:block}.ai-listbtn{display:none}}
-.ai-lhead{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 10px}.ai-lhead b{font-size:13px}
-.ai-citem{position:relative;display:block;width:100%;text-align:left;padding:10px 34px 10px 12px;border-radius:14px;transition:background .25s}.ai-citem:hover,.ai-citem.on{background:rgba(255,255,255,.06)}
-.ai-citem b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ai-citem small{color:var(--muted);font-size:11px}
-.ai-cdel{position:absolute;right:8px;top:50%;transform:translateY(-50%);opacity:.0;color:var(--muted);transition:opacity .2s}.ai-citem:hover .ai-cdel,.ai-citem.on .ai-cdel{opacity:.8}.ai-cdel svg{width:15px;height:15px}
-.ai-log .msg.ai{max-width:94%}
-.ai-think{display:block;color:var(--muted);font-size:11.5px;margin-top:6px}
-.ai-hello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:30px 12px 10px;color:var(--muted);line-height:1.6;font-size:14px;max-width:520px;margin:0 auto}
-.ai-hello b{color:var(--text);font-size:18px}.ai-hello-orb svg{width:96px;height:96px;filter:drop-shadow(0 10px 30px rgba(130,100,255,.6))}
-.ai-mfoot{display:flex;align-items:center;gap:4px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.ai-mfoot .sp{flex:1}
-.ai-mfoot .mini.on{color:#c6a8ff;background:rgba(154,123,255,.15)}
-.ai-act{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:15px;background:rgba(154,123,255,.08);border:1px solid rgba(154,123,255,.25)}
-.ai-act.done{opacity:.7;background:rgba(43,212,164,.06);border-color:rgba(43,212,164,.25)}
-.ai-act .bd{flex:1;min-width:0;font-size:13px;line-height:1.45}.ai-act em{display:block;font-style:normal;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:#c6a8ff;font-weight:700;margin-bottom:2px}
-.ai-act small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}.ai-acti svg{width:20px;height:20px;color:#c6a8ff}
-.btn.sm{height:36px;padding:0 13px;font-size:12.5px;border-radius:12px}.btn.sm svg{width:15px;height:15px}
-.ai-orbcard{position:relative;height:380px;overflow:hidden;margin-bottom:12px;background:radial-gradient(circle at 50% 45%,rgba(120,90,255,.10),transparent 65%),var(--glass)}
-.ai-orbcard canvas{position:absolute;inset:0;width:100%;height:100%}
-.ai-orbtx{position:absolute;left:18px;bottom:16px;right:18px;display:flex;flex-direction:column;gap:4px;max-width:360px}
-.ai-orbtx b{font-size:28px;letter-spacing:-1px}.ai-orbtx small{color:var(--muted);font-size:12px;line-height:1.45}.ai-orbtx .chip{align-self:flex-start}
-.ai-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:12px}
-@media(max-width:860px){.ai-tiles{grid-template-columns:repeat(3,1fr)}.ai-orbcard{height:330px}}
-.ai-rep.unread .ttl{font-weight:700}.ai-rep.unread::before{content:'';position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#9a7bff;box-shadow:0 0 8px #9a7bff}
-.ai-rep{position:relative;cursor:pointer}.ai-rep .more.md{white-space:normal}
-.ai-watch .mini[disabled]{opacity:.6}.toggle-b{padding:4px;flex:0 0 auto}.toggle-b .toggle{display:block}
-.ai-main .sugg{padding-bottom:92px}
-.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;animation:aoSpin .8s linear infinite;vertical-align:-2px}
-.ai-bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
-.ai-bot{padding:14px 15px;display:flex;flex-direction:column;gap:9px}.ai-bot b{font-size:15px}.ai-bot small{display:block;color:var(--muted);font-size:11.5px}
-.ai-bstats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.ai-bstats span{font-size:10.5px;color:var(--muted);display:flex;flex-direction:column}.ai-bstats b{font-size:17px;color:var(--text);font-variant-numeric:tabular-nums}
-.ai-why{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}.ai-bot .chip{align-self:flex-start}
-.ai-prop{padding:14px 15px;margin-bottom:10px}.ai-prop small{color:var(--muted);font-size:11px}.ai-prop b{display:block;font-size:15px;margin:2px 0}.ai-prop p{margin:4px 0 0;font-size:13.5px;line-height:1.5}
-.lg.ai-g{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.08);flex:0 0 34px}.lg.ai-g svg{width:18px;height:18px}
-.vxbanner a{color:#9db4ff;font-weight:600}`;
+  const css = `.aibadge{font-style:normal}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   window.AICore = {setTab, paint: () => schedule(), repaint: () => paint(true), badge, attach, detach, stats: () => stats(), send, tab: () => X.tab, connCount: () => connCount(), core: () => X.core, listHTML};
