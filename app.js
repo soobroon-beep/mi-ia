@@ -327,7 +327,7 @@
   }
   function notifyNew(prev) {
     if (!prev.size) { X.notified = X.notified || Number(localStorage.getItem(KEY + '_notified') || 0); }
-    const last = Number(localStorage.getItem(KEY + '_notified') || 0), fresh = X.reports.filter(r => !r.read && r.at > last && (r.alert || r.kind === 'daily'));
+    const last = Number(localStorage.getItem(KEY + '_notified') || 0), fresh = X.reports.filter(r => !r.read && r.at > last && (r.alert || r.kind === 'daily' || r.kind === 'weekly'));
     if (!fresh.length) return; localStorage.setItem(KEY + '_notified', String(Math.max(...fresh.map(r => r.at))));
     const r = fresh[0]; notify((r.alert ? 'Alerta · ' : '') + aiName(), r.title || 'Tienes un informe nuevo');
   }
