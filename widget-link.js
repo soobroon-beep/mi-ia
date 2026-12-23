@@ -16,7 +16,7 @@
   function ask(id) {
     const c = MI.core();
     c.openSheet(`<h2>Conectar tu widget de Zelda</h2>
-      <p class="sub" style="line-height:1.55">El widget podrá leer tu último resumen, tus avisos sin leer y cuántas mejoras faltan por aprobar de ${esc(user().email || 'tu cuenta')}. Cuando le escribas, Zelda contestará con lo que sabe de ti y la charla se guardará aquí. Acepta solo si acabas de tocar «Conectar» en tu widget.</p>
+      <p class="sub" style="line-height:1.55">El widget podrá leer tu último resumen, tus avisos sin leer y cuántas mejoras faltan por aprobar, tus citas del calendario de tatuajes y tu briefing de Nova Hub, de ${esc(user().email || 'tu cuenta')}. Cuando le escribas, Zelda contestará con lo que sabe de ti y la charla se guardará aquí. Acepta solo si acabas de tocar «Conectar» en tu widget.</p>
       <div class="row" style="margin-top:20px"><button class="btn" data-act="closeSheet" id="wlNo">Ahora no</button><button class="btn pri" style="flex:1" id="wlYes">Conectar</button></div>`);
     document.getElementById('wlNo').addEventListener('click', () => ss.set(''));
     document.getElementById('wlYes').addEventListener('click', async e => {
