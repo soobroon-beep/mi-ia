@@ -96,12 +96,12 @@
   const TITLES = {chat: '', grow: 'Crecimiento', watch: 'Vigilancias', bots: 'Tus bots', mem: 'Memoria', conn: 'Conexiones', guide: 'Tu guía'};
   const DESCS = {grow: 'Cuánto sabe de ti y cómo ha crecido con el tiempo.', watch: 'Lo que vigila por ti, con sus informes y alertas.', bots: 'Cómo va cada bot de Nova Bot Lab y las mejoras que propone.', mem: 'Tu perfil y todo lo que recuerda de ti.', conn: 'Tus apps, Google, avisos y su personalidad.', guide: 'Cómo funciona, explicado con tus propios datos.'};
   const pageHead = () => `<div class="ai-pagehead"><h1>${esc(TITLES[X.tab])}</h1><p>${esc(DESCS[X.tab] || '')}</p></div>`;
-  const mark = (think) => `<zelda-bot class="zmark" view="head" mood="${think ? 'think' : 'idle'}"></zelda-bot>`; // Zelda, su agente personal en 3D
+  const mark = (think, k) => `<zelda-bot class="zmark" view="head"${k ? ` k="${esc(k)}"` : ''} mood="${think ? 'think' : 'idle'}"></zelda-bot>`; // Zelda, su agente personal en 3D
   const zTalk = n => { const z = [...document.querySelectorAll('#aiLog .msg.ai zelda-bot')].pop(); if (z && z.flash) z.flash('talk', Math.min(7000, 1200 + n * 12)); };
   function header() {
     const st = stats(), on = connCount(), t = TITLES[X.tab], cur = X.tab === 'chat' && X.cur && X.chats.find(c => c.id === X.cur);
     return `<div class="ai-head"><button class="ib ai-menu" data-mi="drawer" aria-label="Menú">${ic('menu')}</button>
-      <button class="ai-av" data-ai="tab" data-k="grow" aria-label="Ver cómo crece">${mark(X.busy)}</button>
+      <button class="ai-av" data-ai="tab" data-k="grow" aria-label="Ver cómo crece">${mark(X.busy, 'barra')}</button>
       <div class="ai-ht"><b>${esc(t || (cur ? cur.title || 'Conversación' : aiName()))}</b><small>${esc(aiName())} · nivel ${st.level} · ${esc(st.stage)}</small></div><span class="sp"></span>
       <button class="ai-pill" data-ai="tab" data-k="conn" title="Conexiones"><span class="ai-live ${on.ok ? 'ok' : ''}"></span>${on.n} de ${on.of} conectadas</button>
       ${X.tab === 'chat' ? `<button class="ib" data-ai="newChat" aria-label="Nueva conversación" title="Nueva conversación">${ic('edit')}</button>` : ''}</div>`;
@@ -144,12 +144,12 @@
     const body = log.closest('.ai-chat'); if (body) body.classList.toggle('is-empty', !arr.length);
     const sg = $('#aiSugg'); if (sg) sg.hidden = arr.length > 0;
     const md = C().md, h = new Date().getHours(), hi = h < 6 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches', fn = C().firstName();
-    log.innerHTML = arr.length ? arr.map(m => m.role === 'user' ? `<div class="msg user">${esc(m.content)}</div>` : `<div class="msg ai ${m.typing ? 'typing' : ''}" data-mid="${esc(m.id || '')}"><div class="ai-avatar">${mark(m.typing)}</div><div class="ai-content">
+    log.innerHTML = arr.length ? arr.map(m => m.role === 'user' ? `<div class="msg user">${esc(m.content)}</div>` : `<div class="msg ai ${m.typing ? 'typing' : ''}" data-mid="${esc(m.id || '')}"><div class="ai-avatar">${mark(m.typing, m.typing ? 'pensando' : m.id && 'm' + m.id)}</div><div class="ai-content">
         <div class="ai-mname">${esc(aiName())}${m.model && !m.typing ? `<small>${esc(String(m.model).split('/').pop().slice(0, 28))}</small>` : ''}</div>
         ${m.typing ? `<span class="ai-think ai-shimmer">${esc(m.status || 'Pensando con todo lo que sé de ti…')}</span>` : md(m.content)}
         ${(m.actions || []).map((a, i) => actionCard(m, a, i)).join('')}
         ${!m.typing && m.id ? `<div class="ai-mfoot"><button class="mini" data-ai="copy" title="Copiar">${ic('copy')}</button><button class="mini ${m.fb === 1 ? 'on' : ''}" data-ai="fb" data-v="1" title="Buena respuesta">${thumb(true)}</button><button class="mini ${m.fb === -1 ? 'on' : ''}" data-ai="fb" data-v="-1" title="Mala respuesta">${thumb(false)}</button><span class="sp"></span>${m.learned ? `<span class="chip tiny live" title="${esc((m.learnedText || []).join(' · '))}"><i></i>Aprendí ${m.learned === 1 ? 'algo nuevo' : m.learned + ' cosas nuevas'} de ti</span>` : ''}</div>` : ''}</div></div>`).join('')
-      : `<div class="ai-hello"><zelda-bot class="zhero" view="full" play aria-label="${esc(aiName())}"></zelda-bot><h2>${hi}${fn ? `, <em>${esc(fn)}</em>` : ''}</h2><p>Soy ${esc(aiName())}. Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. ¿En qué te ayudo hoy?</p></div>`;
+      : `<div class="ai-hello"><zelda-bot class="zhero" view="full" k="hero" play aria-label="${esc(aiName())}"></zelda-bot><h2>${hi}${fn ? `, <em>${esc(fn)}</em>` : ''}</h2><p>Soy ${esc(aiName())}. Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. ¿En qué te ayudo hoy?</p></div>`;
     if (scroll && arr.length) setTimeout(() => scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}), 40);
   }
   const thumb = up => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${up ? '' : 'style="transform:rotate(180deg)"'}><path d="M7 10v11H4V10z"/><path d="M7 10l4-7c1.7 0 2.8 1.3 2.4 3L13 9h6a2 2 0 0 1 2 2.3l-1.3 7.4A2.5 2.5 0 0 1 17.2 21H7"/></svg>`;
