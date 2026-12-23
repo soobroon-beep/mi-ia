@@ -332,7 +332,7 @@
   }
   async function notify(title, body) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const o = {body, icon: MiIcon.src(192), badge: MiIcon.src(96), tag: 'nb-ai', renotify: true}; if (reg) reg.showNotification(title, o); else new Notification(title, o); } catch {}
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); const o = {body, icon: MiIcon.src(192), badge: 'icons/insignia-96.png?v=7', tag: 'nb-ai', renotify: true}; if (reg) reg.showNotification(title, o); else new Notification(title, o); } catch {}
   }
 
   /* ───────── Bots ───────── */
