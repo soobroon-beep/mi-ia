@@ -30,4 +30,4 @@ Su IA personal (PWA, JS puro). Usa la memoria de Neural Brain.
 
 ## Mapa
 - `zelda/` (personaje 3D, igual en las cuatro apps: si se cambia aquí, copiarlo a las demás)
-- `shell.js` (cuenta, datos, navegación) · `app.js` (chat, vigilancias, bots, memoria) · `base.css`, `app.css` · `voz-limpia.js` (dictado)
+- `shell.js` (cuenta, datos, navegación) · `app.js` (chat, vigilancias, bots, memoria) · `base.css`, `app.css` · `voz-limpia.js` (dictado) · `widget-link.js` (conecta el widget «Zelda»; su servidor es `worker/widget-ia.mjs` de Nova-HUB)
