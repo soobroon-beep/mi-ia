@@ -1,7 +1,7 @@
 /* MI IA · tu IA personal (app propia, instalable en el celular).
    Te conoce por TODO lo que guarda Neural Brain: tus cerebros, tus recuerdos de Nova Hub y VORTEX, su propia memoria de tus
    conversaciones, tu agenda y correo de Google y tus bots de Nova Bot Lab. Aprende de cada conversación y de tus 👍/👎, vigila lo
-   que le pidas y te escribe informes, analiza tus bots y propone mejoras, y crece: un núcleo vivo que se hace más grande mientras más sabe.
+   que le pidas y te escribe informes, analiza tus bots y propone mejoras, y crece: Zelda, un núcleo vivo que se hace más grande mientras más sabe.
    Datos: Firestore de Neural Brain (users/{uid}/brains/_core + notes, chats, msgs, watches, reports, proposals, feedback, growth).
    Lógica y prompts compartidos con Neural Brain: ai-core-lib.js y brain-learn.js. Puente con el armazón de la app: window.MI.core(). */
 (function () {
@@ -15,7 +15,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const ic = (k, sw) => C().ic(k, sw);
-  const aiName = () => (X.core.aiName || 'Neural').trim() || 'Neural';
+  const aiName = () => { const n = (X.core.aiName || '').trim(); return !n || n === 'Neural' ? 'Zelda' : n; }; // «Neural» era el nombre de fábrica anterior
   const coreRef = () => C().U().collection('brains').doc(A.CORE_ID);
   const sub = n => coreRef().collection(n);
   const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -36,7 +36,7 @@
   }
   async function createCore() {
     const now = Date.now();
-    await coreRef().set({kind: 'core', name: 'Mi iA', aiName: 'Neural', sources: ['novahub', 'vortex'], toVortex: false, autoLearn: true, createdAt: now, owner: C().firstName()}, {merge: true});
+    await coreRef().set({kind: 'core', name: 'Mi iA', aiName: 'Zelda', sources: ['novahub', 'vortex'], toVortex: false, autoLearn: true, createdAt: now, owner: C().firstName()}, {merge: true});
     const w = [{id: 'resumen-diario', kind: 'daily', text: 'Resumen de cómo van mis proyectos, mis apps y mis bots, y qué viene en mi agenda', freq: 'diaria', hour: '08:00'},
       {id: 'bots-empeoran', text: 'Revisa mis bots de Nova Bot Lab: avísame si alguno empeora, pierde más de lo normal o deja de mandar resultados', freq: 'diaria', hour: '21:00'}];
     for (const x of w) await sub('watches').doc(x.id).set(Object.assign({on: true, createdAt: now, by: 'inicio'}, x), {merge: true});
@@ -96,7 +96,8 @@
   const TITLES = {chat: '', grow: 'Crecimiento', watch: 'Vigilancias', bots: 'Tus bots', mem: 'Memoria', conn: 'Conexiones', guide: 'Tu guía'};
   const DESCS = {grow: 'Cuánto sabe de ti y cómo ha crecido con el tiempo.', watch: 'Lo que vigila por ti, con sus informes y alertas.', bots: 'Cómo va cada bot de Nova Bot Lab y las mejoras que propone.', mem: 'Tu perfil y todo lo que recuerda de ti.', conn: 'Tus apps, Google, avisos y su personalidad.', guide: 'Cómo funciona, explicado con tus propios datos.'};
   const pageHead = () => `<div class="ai-pagehead"><h1>${esc(TITLES[X.tab])}</h1><p>${esc(DESCS[X.tab] || '')}</p></div>`;
-  const mark = (think) => `<div class="mark ${think ? 'think' : ''}"></div>`;
+  const mark = (think) => `<zelda-bot class="zmark" view="head" mood="${think ? 'think' : 'idle'}"></zelda-bot>`; // Zelda, su agente personal en 3D
+  const zTalk = n => { const z = [...document.querySelectorAll('#aiLog .msg.ai zelda-bot')].pop(); if (z && z.flash) z.flash('talk', Math.min(7000, 1200 + n * 12)); };
   function header() {
     const st = stats(), on = connCount(), t = TITLES[X.tab], cur = X.tab === 'chat' && X.cur && X.chats.find(c => c.id === X.cur);
     return `<div class="ai-head"><button class="ib ai-menu" data-mi="drawer" aria-label="Menú">${ic('menu')}</button>
@@ -148,7 +149,7 @@
         ${m.typing ? `<span class="ai-think ai-shimmer">${esc(m.status || 'Pensando con todo lo que sé de ti…')}</span>` : md(m.content)}
         ${(m.actions || []).map((a, i) => actionCard(m, a, i)).join('')}
         ${!m.typing && m.id ? `<div class="ai-mfoot"><button class="mini" data-ai="copy" title="Copiar">${ic('copy')}</button><button class="mini ${m.fb === 1 ? 'on' : ''}" data-ai="fb" data-v="1" title="Buena respuesta">${thumb(true)}</button><button class="mini ${m.fb === -1 ? 'on' : ''}" data-ai="fb" data-v="-1" title="Mala respuesta">${thumb(false)}</button><span class="sp"></span>${m.learned ? `<span class="chip tiny live" title="${esc((m.learnedText || []).join(' · '))}"><i></i>Aprendí ${m.learned === 1 ? 'algo nuevo' : m.learned + ' cosas nuevas'} de ti</span>` : ''}</div>` : ''}</div></div>`).join('')
-      : `<div class="ai-hello"><div class="ai-avatar">${mark()}</div><h2>${hi}${fn ? `, <em>${esc(fn)}</em>` : ''}</h2><p>Soy ${esc(aiName())}. Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. ¿En qué te ayudo hoy?</p></div>`;
+      : `<div class="ai-hello"><zelda-bot class="zhero" view="full" play aria-label="${esc(aiName())}"></zelda-bot><h2>${hi}${fn ? `, <em>${esc(fn)}</em>` : ''}</h2><p>Soy ${esc(aiName())}. Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. ¿En qué te ayudo hoy?</p></div>`;
     if (scroll && arr.length) setTimeout(() => scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}), 40);
   }
   const thumb = up => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${up ? '' : 'style="transform:rotate(180deg)"'}><path d="M7 10v11H4V10z"/><path d="M7 10l4-7c1.7 0 2.8 1.3 2.4 3L13 9h6a2 2 0 0 1 2 2.3l-1.3 7.4A2.5 2.5 0 0 1 17.2 21H7"/></svg>`;
@@ -177,7 +178,7 @@
       try { r = await c.L.chat([{role: 'system', content: A.coreSystem(ctx(q)) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist, {role: 'user', content: q}], {maxTokens: 1600, timeout: 100000}); }
       catch { arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', content: '**No pude pensar ahora mismo.** Las IAs gratuitas no respondieron; inténtalo en un momento.', ts: Date.now()}); paintLog(true); return; }
       const pa = A.parseActions(r.text), am = {id: nid(), chat: id, role: 'assistant', content: pa.text || r.text, actions: pa.actions, done: [], ts: Date.now(), model: r.model};
-      arr[arr.indexOf(tm)] = am; paintLog(true);
+      arr[arr.indexOf(tm)] = am; paintLog(true); zTalk((pa.text || '').length);
       sub('msgs').doc(am.id).set(am).catch(() => {});
       sub('chats').doc(id).set({updatedAt: Date.now(), count: arr.filter(m => m.id).length}, {merge: true}).catch(() => {});
       learnFrom(q, am);
@@ -214,7 +215,7 @@
     const st = stats(), G = window.BrainGraphs, c = C(), allNotes = Object.values(c.S.notes).flat().concat(X.facts.map(f => Object.assign({}, f, {kind: 'nota'}))), gr = G.growth(allNotes, c.S.events, 45);
     const tile = (v, l, i) => `<div class="glass gtile"><span class="gti">${ic(i)}</span><b>${typeof v === 'number' ? v.toLocaleString('es-MX') : v}</b><small>${l}</small></div>`;
     const recent = X.facts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 6);
-    return `<div class="glass ai-orbcard"><canvas id="aiOrb" aria-label="Núcleo de ${esc(aiName())}: crece con lo que sabe de ti"></canvas>
+    return `<div class="glass ai-orbcard"><canvas id="aiOrb" aria-label="Núcleo de ${esc(aiName())}: crece con lo que sabe de ti"></canvas><zelda-bot class="zcore" view="full" play style="--z:${(.52 + .4 * st.size).toFixed(2)}"></zelda-bot>
         <div class="ai-orbtx"><span class="chip tiny live"><i></i>${esc(st.stage)}</span><b>Nivel ${st.level}</b><small>${esc(st.stageText)}</small>
         <div class="lvbar"><i style="width:${(st.progress * 100).toFixed(0)}%;background:linear-gradient(90deg,#6d8dff,#b48cff)"></i></div><small>${st.toNext.toLocaleString('es-MX')} puntos para el nivel ${st.level + 1} · tamaño del núcleo ${Math.round(st.size * 100)}%</small></div></div>
       <div class="ai-tiles">${tile(st.total, 'cosas que sabe', 'brain')}${tile(st.facts, 'aprendidas en el chat', 'spark')}${tile(st.msgs, 'mensajes contigo', 'chat')}${tile(st.events, 'recuerdos de tus apps', 'clock')}${tile(st.notes, 'enseñanzas', 'learn')}${tile(bots().length, 'bots que sigue', 'bot')}</div>
@@ -261,16 +262,14 @@
       links = []; for (let i = 0; i < N; i++) for (let k = 1; k <= 3; k++) { const j = (i + k * 13) % N, a = pts[i], b = pts[j]; if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 < .16) links.push([i, j]); }
     }
     function frame(now) {
-      raf = requestAnimationFrame(frame); if (!seen) return; const t = (now - t0) / 1000, R = Math.min(W, H) * (.17 + .2 * st.size) * (1 + .025 * Math.sin(t * 1.4)) * (1 + Math.max(0, 1 - (Date.now() - X.burst) / 1600) * .18);
-      const cx = W / 2, cy = H / 2, ry = t * .22, rx = .35 + Math.sin(t * .13) * .12, cy_ = Math.cos(ry), sy = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx);
+      raf = requestAnimationFrame(frame); if (!seen) return; const t = (now - t0) / 1000, R = Math.min(W, H) * (.30 + .14 * st.size) * (1 + .025 * Math.sin(t * 1.4)) * (1 + Math.max(0, 1 - (Date.now() - X.burst) / 1600) * .18);
+      const cx = W / 2, cy = H * (W < 600 ? .34 : .5), ry = t * .22, rx = .35 + Math.sin(t * .13) * .12, cy_ = Math.cos(ry), sy = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx);
       ctx.clearRect(0, 0, W, H);
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.9); glow.addColorStop(0, 'rgba(154,123,255,.30)'); glow.addColorStop(.45, 'rgba(109,141,255,.10)'); glow.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
       const P = pts.map(p => { const x = p.x * cy_ + p.z * sy, z = -p.x * sy + p.z * cy_, y = p.y * cX - z * sX, z2 = p.y * sX + z * cX, s = 1 / (1.9 - z2 * .55); return {x: cx + x * R * s * 1.25, y: cy + y * R * s * 1.25, z: z2, s, p}; });
       ctx.lineWidth = .7;
       for (const [i, j] of links) { const a = P[i], b = P[j], al = Math.max(0, (a.z + b.z + 2) / 4) * .32; if (al < .03) continue; ctx.strokeStyle = `rgba(150,160,255,${al.toFixed(3)})`; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
       for (const q of P.sort((a, b) => a.z - b.z)) { const al = .25 + (q.z + 1) / 2 * .75, tw = .6 + .4 * Math.sin(t * 2 + q.p.ph); ctx.fillStyle = `rgba(${q.p.c[0]},${q.p.c[1]},${q.p.c[2]},${(al * tw).toFixed(3)})`; ctx.beginPath(); ctx.arc(q.x, q.y, (1 + q.s * 1.6) * (q.z > .6 ? 1.3 : 1), 0, 7); ctx.fill(); }
-      const core = ctx.createRadialGradient(cx - R * .12, cy - R * .14, 0, cx, cy, R * .55); core.addColorStop(0, 'rgba(255,255,255,.95)'); core.addColorStop(.25, 'rgba(200,185,255,.65)'); core.addColorStop(1, 'rgba(110,80,255,0)');
-      ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cx, cy, R * .55, 0, 7); ctx.fill();
       for (let k = 0; k < 3; k++) { const a = t * (.6 + k * .25) + k * 2.1, rr = R * (1.25 + k * .16); ctx.fillStyle = 'rgba(214,200,255,.9)'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * .42, 2.2, 0, 7); ctx.fill(); }
       ctx.strokeStyle = 'rgba(170,150,255,.18)'; ctx.setLineDash([2, 7]); ctx.beginPath(); ctx.ellipse(cx, cy, R * 1.25, R * .52, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       if (reduce) cancelAnimationFrame(raf);
@@ -509,9 +508,9 @@
       ${node(320, 40, 'VORTEX', ok('vortex') ? 'conectado · ' + c.ago(S.status.vortex.at) : 'sin datos recientes', ok('vortex'), '#6d8dff')}
       ${node(530, 40, 'Nova Bot Lab', bs.length ? bs.length + ' bots' : 'sin bots todavía', bs.length > 0, '#b48cff')}
       <g transform="translate(320 190)"><rect x="-96" y="-26" width="192" height="52" rx="18" fill="rgba(20,16,40,.95)" stroke="#9a7bff"/><text x="0" y="-4" text-anchor="middle" class="gt1">Neural Brain</text><text x="0" y="13" text-anchor="middle" class="gt2">${S.brains.length} cerebros · ${S.events.length} recuerdos</text></g>
-      <g transform="translate(320 318)"><circle r="34" fill="url(#gOrb)"/><text y="54" text-anchor="middle" class="gt1">${esc(aiName())}</text></g>
+      <g transform="translate(320 318)"><image href="zelda/zelda-head.webp?v=1" x="-40" y="-44" width="80" height="80"/><text y="54" text-anchor="middle" class="gt1">${esc(aiName())}</text></g>
       ${node(110, 316, 'Google Calendar', g ? g.events.length + ' eventos' : 'sin conectar', !!g, '#2bd4a4')}${node(530, 316, 'Gmail', gm ? gm.items.length + ' sin leer' : 'opcional', !!gm, '#f2c46d')}
-      <defs><radialGradient id="gOrb" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b9a4ff"/><stop offset="1" stop-color="#5426d1"/></radialGradient></defs></svg>`;
+      </svg>`;
     const ex = ['¿Cómo van mis proyectos de Nova Hub esta semana?', '¿Cuál de mis bots va mejorando y cuál no?', 'Vigila mis bots y avísame si alguno empeora', '¿Qué tengo en mi agenda mañana?', 'Recuerda que los martes y jueves tatúo todo el día', '¿Qué errores repito al operar?', 'Mándame un resumen de cómo van las cosas', 'Dame una idea de tatuaje con mi estilo'];
     const step = (n, t, d) => `<div class="ai-step"><span>${n}</span><div><b>${t}</b><p>${d}</p></div></div>`;
     return `<div class="glass ai-guide-hero"><div><small>Hola, ${esc(name)}</small><h2>Así funciona ${esc(aiName())}</h2><p>Hoy sabe <b>${st.total.toLocaleString('es-MX')}</b> cosas de ti, va en <b>nivel ${st.level}</b> (${esc(st.stage)}) y tiene <b>${cc.n} de ${cc.of}</b> conexiones activas. Esta guía se actualiza con tus datos.</p></div></div>

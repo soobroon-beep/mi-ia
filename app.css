@@ -183,3 +183,12 @@ body.side-off .ai-menu{display:grid}
 .wl-orb .mark::after{inset:18%}
 .wl-quote{position:absolute;left:28px;right:28px;bottom:26px;font:400 20px/1.3 var(--serif);color:var(--muted);font-style:italic;text-align:center}
 @media(max-width:860px){.welcome{grid-template-columns:1fr}.wl-r{display:none}.wl-l{padding:48px 26px}}
+
+/* ── Zelda · su agente personal en 3D (zelda/zelda.js) ── */
+.zmark{width:100%;height:100%;scale:1.22}
+.ai-av{width:40px;height:40px;flex:0 0 40px;margin:0 6px 0 2px}
+.msg.ai{grid-template-columns:40px minmax(0,1fr);gap:12px}.msg.ai .ai-avatar{width:40px;height:40px;margin:-4px 0 0}
+.zhero{width:min(300px,38vh,74vw);height:min(300px,38vh,74vw);cursor:pointer;margin-bottom:-6px}
+.zcore{position:absolute!important;left:50%;top:50%;width:calc(300px*var(--z,.7));height:calc(300px*var(--z,.7));transform:translate(-50%,-50%);cursor:pointer}
+.wl-orb{width:min(420px,82%);filter:none}.wl-orb zelda-bot{width:100%;height:100%;cursor:pointer}
+@media(max-width:860px){.ai-orbcard{height:440px}.zcore{top:34%}.zhero{width:min(250px,32vh);height:min(250px,32vh)}}

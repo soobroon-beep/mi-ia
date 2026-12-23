@@ -26,5 +26,8 @@ Su IA personal (PWA, JS puro). Usa la memoria de Neural Brain.
 - La lógica y los prompts viven en `neural-brain-claude` (`ai-core-lib.js`, `brain-learn.js`, `graphs.js`): se cambian allá.
 - Las acciones (vigilar, recordar, enseñar, mejorar un bot) solo se hacen cuando él las confirma.
 
+- Su agente se llama Zelda y es el mismo personaje 3D de Nova Hub, Neural Brain y Nova Agents. No cambiar personaje ni nombre.
+
 ## Mapa
+- `zelda/` (personaje 3D, igual en las cuatro apps: si se cambia aquí, copiarlo a las demás)
 - `shell.js` (cuenta, datos, navegación) · `app.js` (chat, vigilancias, bots, memoria) · `base.css`, `app.css` · `voz-limpia.js` (dictado)
