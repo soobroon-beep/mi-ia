@@ -170,9 +170,8 @@
       return `<button class="ktile ${on ? 'on' : ''}" data-ai="keyOpen" data-id="${id}" aria-label="${esc(p.name)}: ${on ? 'llave guardada, cambiar' : 'agregar llave'}"><span class="kico">${kIcon(id)}<i>${ic(on ? 'check' : 'plus', 3)}</i></span><b>${esc(p.name)}</b></button>`; }).join('')}</div>
       <p class="hint">${n ? 'Elige el modelo en la caja del chat. Toca un icono para cambiar o quitar su llave.' : 'Toca una IA y pega tu llave. Se guarda en tu cuenta.'}</p>`;
   }
-  /* Iconos propios (no son los logotipos de cada marca) */
-  const KI = {claude: '<path d="M20 4c-7 0-12 4-13 11l-3 5"/><path d="M20 4c0 7-4 11-11 11H7"/><path d="M8 14l6-5"/>', openai: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" stroke-width="2.4"/>', gemini: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>', openrouter: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 12h3c4 0 3-6 7-6M10 12c4 0 3 6 7 6"/>', groq: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>'};
-  const kIcon = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KI[id] || ''}</svg>`;
+  /* Iconos de cada marca (icons/marcas/, de @lobehub/icons, MIT) */
+  const kIcon = id => `<img src="icons/marcas/${id}.svg?v=1" alt="" width="24" height="24">`;
   function keySheet(id) {
     const p = ML.PROV[id], k = X.keys[id];
     C().openSheet(`<h2>${esc(p.name)}</h2><div class="sub">${k ? `Llave guardada ····${esc(k.key.slice(-4))} · ${(k.models || []).length === 1 ? '1 modelo' : (k.models || []).length + ' modelos'}. Pega otra para cambiarla.` : `${esc(p.by)}. Pega tu API Key: se comprueba y se guarda en tu cuenta.`}</div>
