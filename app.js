@@ -10,7 +10,7 @@
   const C = () => window.MI.core();
   const NB_URL = window.MI.NB_URL;
   const KEY = 'nb_ai';
-  const X = {tab: localStorage.getItem(KEY + '_tab') || 'chat', uid: null, core: {}, coreReady: false, facts: [], chats: [], cur: localStorage.getItem(KEY + '_chat') || null,
+  const X = {waits: {}, tab: localStorage.getItem(KEY + '_tab') || 'chat', uid: null, core: {}, coreReady: false, facts: [], chats: [], cur: localStorage.getItem(KEY + '_chat') || null,
     msgs: {}, watches: [], reports: [], proposals: [], growth: [], busy: false, running: new Set(), unsubs: [], q: '', cat: 'all', open: new Set(), chatList: false, analyzing: false, learning: false, gsync: false, autoRan: false, burst: 0};
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -23,7 +23,7 @@
   const live = () => !!$('#aiRoot');
 
   /* ───────── Datos ───────── */
-  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null}); }
+  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null, waits: {}}); }
   function attach() {
     const S = C().S; if (!S.user) return detach(); if (X.uid === S.user.uid) return; detach(); X.uid = S.user.uid;
     const on = (q, fn) => X.unsubs.push(q.onSnapshot(fn, e => console.warn('Mi iA', e && e.message)));
@@ -201,16 +201,31 @@
   }
   async function answer(id, um, pick, again) { // contesta «um» con la IA elegida ('' = automática)
     const c = C(), q = um.content, arr = X.msgs[id], tm = {role: 'assistant', typing: true, content: ''};
-    const hist = arr.slice(0, arr.indexOf(um)).filter(m => !m.typing && !m.failed).slice(-10).map(m => ({role: m.role, content: m.content}));
+    const hist = arr.slice(0, arr.indexOf(um)).filter(m => !m.typing && !m.failed).slice(-10).map((m, i, a) => ({role: m.role, content: A.clip(m.content, i >= a.length - 2 ? 1200 : 400)}));
     arr.push(tm); paintLog(true);
-    let r;
-    try { r = await c.L.chat([{role: 'system', content: A.coreSystem(ctx(q)) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist, {role: 'user', content: q}], {maxTokens: 1600, timeout: 100000, task: 'chat', pick: pick || undefined}); }
-    catch { arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', failed: true, ask: um.id, content: '**No pude pensar ahora mismo.** Ninguna de las IAs gratuitas respondió. Tu mensaje sigue aquí.', ts: Date.now()}); paintLog(true); return; }
+    let r = null;
+    // Si ninguna IA contesta, insiste sola con un mensaje cada vez más corto (cabe en más IAs) antes de avisarte.
+    for (const [wait, max, nh] of [[0, 13000, 10], [4000, 8000, 4], [15000, 5000, 2]]) {
+      if (wait) { tm.status = 'Buscando otra IA libre…'; paintLog(); await new Promise(ok => setTimeout(ok, wait)); }
+      try { r = await c.L.chat([{role: 'system', content: A.coreSystem(Object.assign(ctx(q), {max})) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist.slice(-nh), {role: 'user', content: q}], {maxTokens: 1400, timeout: 100000, task: 'chat', pick: pick || undefined}); break; } catch {}
+    }
+    if (!r) { // todas en su límite: tu mensaje se queda en espera y se contesta solo en cuanto una se libere
+      const n = X.waits[um.id] = (X.waits[um.id] || 0) + 1, min = [1, 2, 5, 10][Math.min(n, 4) - 1];
+      arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', failed: true, ask: um.id, content: `**Las IAs gratis están en su límite.** Tu mensaje está guardado: vuelvo a intentar ${min === 1 ? 'en 1 minuto' : `en ${min} minutos`} y te contesto aquí, sin que hagas nada (con la app abierta).`, ts: Date.now()}); paintLog(true);
+      setTimeout(() => autoRetry(id, um), min * 60000); return;
+    }
+    delete X.waits[um.id];
     const pa = A.parseActions(r.text), am = {id: nid(), chat: id, role: 'assistant', content: pa.text || r.text, actions: pa.actions, done: [], ts: Date.now(), model: r.model, used: r.used || '', asked: pick || ''};
     arr[arr.indexOf(tm)] = am; paintLog(true); zTalk((pa.text || '').length);
     sub('msgs').doc(am.id).set(am).catch(() => {});
     sub('chats').doc(id).set({updatedAt: Date.now(), count: arr.filter(m => m.id).length}, {merge: true}).catch(() => {});
     if (!again) learnFrom(q, am);
+  }
+  async function autoRetry(id, um) { // sigue pendiente y no lo contestaste ya con otra IA
+    const pend = () => (X.msgs[id] || []).some(m => m.failed && m.ask === um.id); if (!pend()) return;
+    if (X.busy) { setTimeout(() => autoRetry(id, um), 15000); return; }
+    X.busy = true; X.msgs[id] = X.msgs[id].filter(m => !(m.failed && m.ask === um.id));
+    try { await answer(id, um, pickId()); } finally { X.busy = false; }
   }
   function askedBy(el) { // el mensaje tuyo que originó esta respuesta
     const arr = X.msgs[X.cur] || [], box = el.closest('[data-mid]'); if (box && box.dataset.ask) return arr.find(m => m.id === box.dataset.ask) || null;
