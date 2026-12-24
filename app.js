@@ -225,7 +225,7 @@
   async function learnFrom(q, am) { // aprende de sí mismo: guarda lo nuevo que le contaste
     if (q.length < 12) return;
     try {
-      const r = await C().L.chat(A.factsMessages(q, am.content, X.facts, C().firstName()), {maxTokens: 500, temperature: .2, timeout: 60000});
+      const r = await C().L.chat(A.factsMessages(q, am.content, X.facts, C().firstName()), {maxTokens: 500, temperature: .2, timeout: 60000, task: 'json', pick: 'gemma'});
       const nf = A.parseFacts(r.text, X.facts); if (!nf.length) return;
       for (const f of nf) await sub('notes').doc(nid()).set({text: f.text, cat: f.cat, kind: 'nota', source: 'chat', chat: am.chat, createdAt: Date.now(), updatedAt: Date.now()});
       am.learned = nf.length; am.learnedText = nf.map(f => f.text); sub('msgs').doc(am.id).set({learned: nf.length, learnedText: am.learnedText}, {merge: true}).catch(() => {});
