@@ -10,7 +10,7 @@
   const C = () => window.MI.core(), ML = window.MisLlaves;
   const NB_URL = window.MI.NB_URL;
   const KEY = 'nb_ai';
-  const X = {waits: {}, keys: {}, keysReady: false, tab: localStorage.getItem(KEY + '_tab') || 'chat', uid: null, core: {}, coreReady: false, facts: [], chats: [], cur: localStorage.getItem(KEY + '_chat') || null,
+  const X = {waits: {}, keys: {}, keysReady: false, use: {}, tab: localStorage.getItem(KEY + '_tab') || 'chat', uid: null, core: {}, coreReady: false, facts: [], chats: [], cur: localStorage.getItem(KEY + '_chat') || null,
     msgs: {}, watches: [], reports: [], proposals: [], growth: [], busy: false, running: new Set(), unsubs: [], q: '', cat: 'all', open: new Set(), chatList: false, analyzing: false, learning: false, gsync: false, autoRan: false, burst: 0};
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -23,7 +23,7 @@
   const live = () => !!$('#aiRoot');
 
   /* ───────── Datos ───────── */
-  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null, waits: {}, keys: {}, keysReady: false}); }
+  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null, waits: {}, keys: {}, keysReady: false, use: {}}); }
   function attach() {
     const S = C().S; if (!S.user) return detach(); if (X.uid === S.user.uid) return; detach(); X.uid = S.user.uid;
     const on = (q, fn) => X.unsubs.push(q.onSnapshot(fn, e => console.warn('Mi iA', e && e.message)));
@@ -31,6 +31,7 @@
     on(sub('notes'), s => { const before = X.facts.length; X.facts = s.docs.map(d => Object.assign({id: d.id}, d.data())); if (before && X.facts.length > before) X.burst = Date.now(); schedule(); });
     on(sub('chats').orderBy('updatedAt', 'desc').limit(60), s => { X.chats = s.docs.map(d => Object.assign({id: d.id}, d.data())); schedule(); });
     on(sub('llaves'), s => { X.keys = {}; s.docs.forEach(d => { if (ML && ML.PROV[d.id] && d.data().key) X.keys[d.id] = d.data(); }); X.keysReady = true; const b = $('#aiModel span'); if (b) b.textContent = pickName(); schedule(); });
+    on(sub('consumo'), s => { X.use = {}; s.docs.forEach(d => { X.use[d.id] = d.data(); }); schedule(); });
     on(sub('watches'), s => { X.watches = s.docs.map(d => Object.assign({id: d.id}, d.data())).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); schedule(); autoRun(); });
     on(sub('reports').orderBy('at', 'desc').limit(40), s => { const prev = new Set(X.reports.map(r => r.id)); X.reports = s.docs.map(d => Object.assign({id: d.id}, d.data())); notifyNew(prev); schedule(); badge(); });
     on(sub('proposals').orderBy('at', 'desc').limit(40), s => { X.proposals = s.docs.map(d => Object.assign({id: d.id}, d.data())); schedule(); badge(); });
@@ -134,7 +135,7 @@
   async function askOwn(id, msgs) {
     for (let i = 0; i < 20 && !X.keysReady; i++) await new Promise(ok => setTimeout(ok, 200)); // recién abierta: espera a que lleguen tus llaves
     const o = own(id), k = X.keys[o.prov]; if (!k) throw new Error('ya no está tu llave');
-    const r = await ML.chat(o.prov, k.key, o.model, msgs, {timeout: 100000}); return {text: r.text, model: r.model, used: id};
+    const r = await ML.chat(o.prov, k.key, o.model, msgs, {timeout: 100000, onUsage: u => addUse(o, u)}); return {text: r.text, model: r.model, used: id};
   }
   const MODELS = () => (window.BrainLearn && BrainLearn.MODELS) || [], modelOf = id => MODELS().find(m => m.id === id) || ownOf(id);
   const pickId = () => { let v = X.pick; if (v == null) { v = X.core.aiModel; if (v == null) { try { v = localStorage.getItem(KEY + '_model'); } catch {} } } return modelOf(v) ? v : ''; }; // '' = automática
@@ -163,6 +164,33 @@
     box.querySelectorAll('.mttl,.mkeys').forEach(t => { t.hidden = !!w.length; });
   }
   /* ───────── Tus API Keys (Conexiones y ajustes) ───────── */
+  /* Consumo por mes: users/{uid}/brains/_core/consumo/{AAAA-MM} = {servicio: {in, out, n, usd, np}} · np = respuestas sin precio conocido */
+  const month = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  async function addUse(o, u) {
+    const uid = X.uid, usd = await ML.cost(o.prov, o.model, u).catch(() => null); if (uid !== X.uid) return;
+    const inc = n => firebase.firestore.FieldValue.increment(n);
+    sub('consumo').doc(month()).set({[o.prov]: {in: inc(u.in), out: inc(u.out), n: inc(1), usd: inc(usd || 0), np: inc(usd == null ? 1 : 0)}}, {merge: true}).catch(e => console.warn('Consumo', e && e.message));
+  }
+  const usd = v => v > 0 && v < .01 ? '<$0.01' : '$' + v.toFixed(2);
+  const tk = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' mil' : n.toLocaleString('es-MX');
+  function useBlock() {
+    const U = X.use[month()] || {}, cap = +((X.use.ajustes || {}).tope) || 0, list = Object.keys(ML.PROV).filter(p => X.keys[p] || U[p]); if (!list.length) return '';
+    const total = list.reduce((a, p) => a + ((U[p] || {}).usd || 0), 0), pct = cap ? total / cap * 100 : 0;
+    const top = Math.max(1, ...list.map(p => ((U[p] || {}).in || 0) + ((U[p] || {}).out || 0)));
+    const row = p => { const u = U[p] || {}, t = (u.in || 0) + (u.out || 0), np = u.np || 0;
+      const money = !u.n ? '$0.00' : np >= u.n ? 'Sin precio' : (p === 'openrouter' ? '' : '≈ ') + usd(u.usd || 0) + (np ? ' +' : '');
+      return `<a class="urow" href="${ML.PROV[p].use}" target="_blank" rel="noopener" title="Ver el saldo real en ${esc(ML.PROV[p].name)}">${kIcon(p)}<span class="bd"><span class="utop"><b>${esc(ML.PROV[p].name)}</b><em>${money}</em></span><span class="ubar"><i style="width:${(t / top * 100).toFixed(1)}%"></i></span><small>${u.n ? `${tk(t)} tokens · ${u.n} ${u.n === 1 ? 'respuesta' : 'respuestas'}` : 'Sin uso este mes'}</small></span></a>`; };
+    return `<div class="eyebrow">Consumo de ${new Date().toLocaleDateString('es-MX', {month: 'long'})}</div><div class="glass ubox">
+      <div class="usum"><div class="utop"><b>${usd(total)} <small>USD${cap ? ' de ' + usd(cap) : ''}</small></b><button class="btn sm" data-ai="capOpen">${cap ? Math.round(pct) + '% · Cambiar' : 'Poner presupuesto'}</button></div>
+      ${cap ? `<span class="ubar big ${pct >= 100 ? 'over' : pct >= 80 ? 'warn' : ''}" role="img" aria-label="${Math.round(pct)}% del presupuesto"><i style="width:${Math.min(100, pct).toFixed(1)}%"></i></span>` : ''}</div>${list.map(row).join('')}</div>
+      <p class="hint">Costo aproximado, solo de lo que usas aquí en Mi iA. Toca una IA para ver su saldo real en su página.</p>`;
+  }
+  function capSheet() {
+    const cap = +((X.use.ajustes || {}).tope) || 0;
+    C().openSheet(`<h2>Presupuesto del mes</h2><div class="sub">Solo es para la barra: te muestra cuánto llevas, no corta el uso. Para un límite que sí corte, ponlo en la página de cada servicio.</div>
+      <form id="capForm"><div class="field"><label for="capIn">Dólares al mes (USD)</label><input class="inp" id="capIn" type="number" inputmode="decimal" min="0" step="0.01" placeholder="10" value="${cap || ''}"></div>
+      <button class="btn pri block" style="margin-top:12px">Guardar</button></form><p class="hint">Déjalo vacío para quitarlo.</p>`);
+  }
   function keysBlock() {
     if (!ML) return '';
     const n = myProvs().length;
@@ -575,7 +603,7 @@
     const st = a => { const s = S.status[a], on = S.conn[a] !== false; return on ? (s ? `Conectado · ${C().ago(s.at)} · ${s.items || 0} cosas vigiladas` : 'Conectado · esperando la primera sincronización') : 'Pausado'; };
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
     const PRJ = 'neural-brain-148a4', link = api => `https://console.cloud.google.com/apis/library/${api}?project=${PRJ}`;
-    return keysBlock() + `<div class="eyebrow">Google</div><div class="glass list">
+    return keysBlock() + (ML ? useBlock() : '') + `<div class="eyebrow">Google</div><div class="glass list">
         <div class="set"><span class="lg ai-g">${gIcon()}</span><span class="bd"><b>Google Calendar</b><small>${gc ? `${gc.events.length} eventos en los próximos 14 días · sincronizado ${C().ago(gc.at)}` : 'Tus citas (como 🔥Tatuajes🔥) y eventos: los usa para tu agenda, resúmenes y vigilancias.'}</small></span>
           ${t ? `<button class="btn sm" data-ai="gsync" ${X.gsync ? 'disabled' : ''}>${X.gsync ? '<span class="spin"></span>' : ic('clock')}Sincronizar</button>` : `<button class="btn pri sm" data-ai="gconn">${g.cal ? 'Reconectar' : 'Conectar'}</button>`}</div>
         <div class="set"><span class="lg ai-g">${ic('chat')}</span><span class="bd"><b>Gmail (solo lectura)</b><small>${gm ? `${gm.items.length} correos sin leer recientes · ${C().ago(gm.at)}` : 'Opcional: lee los asuntos de tus correos sin leer para avisarte de lo importante. Nunca envía ni borra nada.'}</small></span>
@@ -655,6 +683,7 @@
       case 'models': openModels(); break;
       case 'goKeys': C().closeSheet(); setTab('conn'); break;
       case 'keyOpen': keySheet(d.id); break;
+      case 'capOpen': capSheet(); break;
       case 'keyRefresh': t.disabled = true; await keyRefresh(d.id); t.disabled = false; break;
       case 'keyDel': if (confirm(`¿Quitar tu llave de ${ML.PROV[d.id].name} de tu cuenta?`)) { try { await sub('llaves').doc(d.id).delete(); C().closeSheet(); toast('Llave quitada'); } catch { toast('No se pudo quitar'); } } break;
       case 'pickModel': { const rd = X.redo; X.redo = null; C().closeSheet(); if (rd) redoWith(rd, d.id); else { setPick(d.id); toast(d.id ? `Ahora hablas con ${pickName()}` : 'Automática: elige la mejor que esté libre'); } break; }
@@ -703,7 +732,8 @@
       case 'export': exportAll(); break;
     }
   }, true);
-  document.addEventListener('submit', e => { if (e.target.id === 'keyForm') { e.preventDefault(); keySave(e.target.dataset.id, $('#keyIn').value); return; } if (e.target.id === 'aiForm') { e.preventDefault(); const i = $('#aiIn'), q = i.value; i.value = ''; i.style.height = 'auto'; send(q); } });
+  document.addEventListener('submit', e => { if (e.target.id === 'capForm') { e.preventDefault(); const v = Math.max(0, +$('#capIn').value || 0); C().closeSheet(); sub('consumo').doc('ajustes').set({tope: v}, {merge: true}).then(() => toast(v ? 'Presupuesto guardado' : 'Presupuesto quitado')).catch(() => toast('No se pudo guardar')); return; }
+    if (e.target.id === 'keyForm') { e.preventDefault(); keySave(e.target.dataset.id, $('#keyIn').value); return; } if (e.target.id === 'aiForm') { e.preventDefault(); const i = $('#aiIn'), q = i.value; i.value = ''; i.style.height = 'auto'; send(q); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'aiIn' && e.key === 'Enter' && !e.shiftKey && innerWidth > 720) { e.preventDefault(); $('#aiForm').requestSubmit(); } });
   document.addEventListener('input', e => {
     if (e.target.id === 'mSearch') return filterModels(e.target.value);

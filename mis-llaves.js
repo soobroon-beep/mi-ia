@@ -5,11 +5,11 @@
 (function (root) {
   'use strict';
   const PROV = {
-    claude: {name: 'Claude', by: 'Anthropic', url: 'https://platform.claude.com/settings/keys', ph: 'sk-ant-…', kind: 'claude'},
-    openai: {name: 'ChatGPT', by: 'OpenAI', url: 'https://platform.openai.com/api-keys', ph: 'sk-…', kind: 'openai'},
-    gemini: {name: 'Gemini', by: 'Google', url: 'https://aistudio.google.com/apikey', ph: 'Pega tu llave de Google AI Studio', kind: 'gemini'},
-    openrouter: {name: 'OpenRouter', by: 'Grok, DeepSeek, Mistral y más con una sola llave', url: 'https://openrouter.ai/keys', ph: 'sk-or-…', kind: 'compat', base: 'https://openrouter.ai/api/v1'},
-    groq: {name: 'Groq', by: 'Modelos abiertos, muy rápida', url: 'https://console.groq.com/keys', ph: 'gsk_…', kind: 'compat', base: 'https://api.groq.com/openai/v1'}
+    claude: {name: 'Claude', by: 'Anthropic', url: 'https://platform.claude.com/settings/keys', use: 'https://platform.claude.com/usage', ph: 'sk-ant-…', kind: 'claude'},
+    openai: {name: 'ChatGPT', by: 'OpenAI', url: 'https://platform.openai.com/api-keys', use: 'https://platform.openai.com/usage', ph: 'sk-…', kind: 'openai'},
+    gemini: {name: 'Gemini', by: 'Google', url: 'https://aistudio.google.com/apikey', use: 'https://aistudio.google.com/usage', ph: 'Pega tu llave de Google AI Studio', kind: 'gemini'},
+    openrouter: {name: 'OpenRouter', by: 'Grok, DeepSeek, Mistral y más con una sola llave', url: 'https://openrouter.ai/keys', use: 'https://openrouter.ai/activity', ph: 'sk-or-…', kind: 'compat', base: 'https://openrouter.ai/api/v1'},
+    groq: {name: 'Groq', by: 'Modelos abiertos, muy rápida', url: 'https://console.groq.com/keys', use: 'https://console.groq.com/dashboard/usage', ph: 'gsk_…', kind: 'compat', base: 'https://api.groq.com/openai/v1'}
   };
   const OA = 'https://api.openai.com/v1', AN = 'https://api.anthropic.com/v1', GE = 'https://generativelanguage.googleapis.com/v1beta';
   const NOT_CHAT = /embed|whisper|tts|audio|realtime|transcri|image|imagen|veo|dall-e|sora|moderation|guard|orpheus|aqa|live|lyria|robotics|computer-use|deep-research|instruct|babbage|davinci|video|music/i;
@@ -53,14 +53,34 @@
   }
   async function chat(id, key, model, messages, o) {
     o = o || {}; const p = PROV[id], {system, turns} = split(messages), max = 8192; // con margen: varios modelos «piensan» y eso cuenta en el límite
-    const post = (url, body) => http(url, {method: 'POST', headers: Object.assign({'content-type': 'application/json'}, heads(p, key)), body: JSON.stringify(body)}, o.timeout || 100000, o.fetch);
+    let raw = null; const post = async (url, body) => raw = await http(url, {method: 'POST', headers: Object.assign({'content-type': 'application/json'}, heads(p, key)), body: JSON.stringify(body)}, o.timeout || 100000, o.fetch);
     let text = '';
     if (p.kind === 'claude') text = ((await post(AN + '/messages', {model, max_tokens: max, system, messages: turns})).content || []).filter(b => b.type === 'text').map(b => b.text).join('');
     else if (p.kind === 'gemini') { const c = ((await post(`${GE}/models/${encodeURIComponent(model)}:generateContent`, {systemInstruction: {parts: [{text: system}]}, contents: turns.map(t => ({role: t.role === 'user' ? 'user' : 'model', parts: [{text: t.content}]})), generationConfig: {maxOutputTokens: max}})).candidates || [])[0]; text = ((c && c.content && c.content.parts) || []).filter(x => !x.thought).map(x => x.text || '').join(''); }
     else if (p.kind === 'openai') text = ((await post(OA + '/responses', {model, instructions: system, input: turns, max_output_tokens: max, store: false})).output || []).filter(x => x.type === 'message').flatMap(x => x.content || []).map(x => x.text || '').join('');
     else { const c = ((await post(p.base + '/chat/completions', {model, messages: [{role: 'system', content: system}, ...turns], max_tokens: id === 'groq' ? 2000 : max})).choices || [])[0]; text = String((c && c.message && c.message.content) || '').replace(/<think>[\s\S]*?<\/think>/g, ''); }
+    if (o.onUsage) { const u = usageOf(p, raw); if (u) o.onUsage(u); } // también si contestó vacío: esos tokens se cobran
     text = text.trim(); if (!text) throw new KeyError('empty'); return {text, model};
   }
-  const api = {PROV, models, chat, KeyError};
+  /* Consumo: lo que reporta cada respuesta. {in, out, usd?} (OpenRouter ya dice el costo real) */
+  function usageOf(p, j) {
+    const u = j && (j.usage || j.usageMetadata); if (!u) return null; const n = x => +x || 0;
+    if (p.kind === 'claude') return {in: n(u.input_tokens) + n(u.cache_creation_input_tokens) + n(u.cache_read_input_tokens), out: n(u.output_tokens)};
+    if (p.kind === 'gemini') return {in: n(u.promptTokenCount), out: n(u.candidatesTokenCount) + n(u.thoughtsTokenCount)};
+    if (p.kind === 'openai') return {in: n(u.input_tokens), out: n(u.output_tokens)};
+    return Object.assign({in: n(u.prompt_tokens), out: n(u.completion_tokens)}, typeof u.cost === 'number' ? {usd: u.cost} : {});
+  }
+  /* Precios públicos por token (lista abierta de OpenRouter, se renueva cada día). Sin precio conocido → null, nunca se inventa. */
+  const PK = 'mi_ia_precios', BRAND = {claude: 'anthropic', openai: 'openai', gemini: 'google'};
+  const norm = s => String(s).toLowerCase().replace(/\./g, '-').replace(/-(\d{8}|\d{4}-\d{2}-\d{2}|latest)$/, '');
+  async function prices(f) {
+    let c = null; try { c = JSON.parse(localStorage.getItem(PK)); } catch {} if (c && Date.now() - c.at < 864e5) return c.p;
+    try {
+      const p = {}; for (const m of (await http('https://openrouter.ai/api/v1/models', {}, 20000, f)).data || []) { const [b, id] = String(m.id).split('/'); if (!id || id.includes(':') || !Object.values(BRAND).includes(b) || !m.pricing) continue; const i = +m.pricing.prompt, o = +m.pricing.completion; if (i >= 0 && o >= 0) p[b + '/' + norm(id)] = [i, o]; }
+      if (Object.keys(p).length) { try { localStorage.setItem(PK, JSON.stringify({at: Date.now(), p})); } catch {} return p; }
+    } catch {} return (c && c.p) || {};
+  }
+  async function cost(id, model, u, f) { if (u.usd != null) return u.usd; if (!BRAND[id]) return null; const p = (await prices(f))[BRAND[id] + '/' + norm(model)]; return p ? u.in * p[0] + u.out * p[1] : null; }
+  const api = {PROV, models, chat, cost, KeyError};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MisLlaves = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
