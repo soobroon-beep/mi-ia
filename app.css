@@ -83,6 +83,15 @@ body.side-off .ai-menu{display:grid}
 .cbar .sp{flex:1}
 .cctx{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cctx svg{width:13px;height:13px}
+/* con qué IA hablar */
+.cmodel{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 8px 0 11px;border-radius:18px;font-size:13px;font-weight:500;color:var(--muted);white-space:nowrap;flex:0 0 auto;transition:background .15s,color .15s}
+.cmodel:hover{background:var(--hover);color:var(--text)}.cmodel svg{width:14px;height:14px}
+.mlist{display:flex;flex-direction:column;gap:2px;margin:0 -10px}
+.mrow{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:10px;text-align:left;transition:background .12s}
+.mrow:hover{background:var(--hover)}.mrow.on{background:var(--acc-bg)}
+.mrow .bd{flex:1;min-width:0}.mrow b{display:block;font-size:14.5px;font-weight:600}.mrow small{display:block;font-size:12.5px;color:var(--muted)}
+.mst{font-style:normal;font-size:12px;color:var(--green);white-space:nowrap}.mst.rest{color:var(--gold)}.mst.off{color:var(--dim)}
+.mck{width:18px;height:18px;color:var(--accent-2)}.mck svg{width:18px;height:18px}
 .send{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--text);color:#111;flex:0 0 36px;transition:opacity .15s,transform .15s}
 .send:hover{background:#fff}.send:active{transform:scale(.94)}.send svg{width:18px;height:18px}
 .cnote{text-align:center;font-size:11.5px;color:var(--dim);margin-top:8px}

@@ -23,7 +23,7 @@
   const live = () => !!$('#aiRoot');
 
   /* ───────── Datos ───────── */
-  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false}); }
+  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null}); }
   function attach() {
     const S = C().S; if (!S.user) return detach(); if (X.uid === S.user.uid) return; detach(); X.uid = S.user.uid;
     const on = (q, fn) => X.unsubs.push(q.onSnapshot(fn, e => console.warn('Mi iA', e && e.message)));
@@ -121,8 +121,31 @@
     const c = C(), S = c.S, srcs = [S.brains.length ? S.brains.length + ' cerebros' : '', 'Nova Hub', 'VORTEX', X.core.gcal ? 'agenda' : ''].filter(Boolean).join(' · ');
     return `<div class="ai-log" id="aiLog"></div>
       <form class="ai-composer" id="aiForm"><div class="cbox"><textarea id="aiIn" rows="1" placeholder="Escríbele a ${esc(aiName())}…"></textarea>
-        <div class="cbar"><button type="button" class="ib" data-act="mic" data-target="aiIn" aria-label="Dictar" title="Dictar">${ic('mic')}</button><span class="cctx">${ic('brain')}Con ${esc(srcs)}</span><span class="sp"></span><button class="send" aria-label="Enviar">${ic('send', 2.2)}</button></div></div></form>
+        <div class="cbar"><button type="button" class="ib" data-act="mic" data-target="aiIn" aria-label="Dictar" title="Dictar">${ic('mic')}</button><span class="cctx">${ic('brain')}Con ${esc(srcs)}</span><span class="sp"></span><button type="button" class="cmodel" id="aiModel" data-ai="models" aria-haspopup="dialog" title="Elegir con qué IA hablar"><span>${esc(pickName())}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button class="send" aria-label="Enviar">${ic('send', 2.2)}</button></div></div></form>
       <div class="sugg" id="aiSugg">${SUG.slice(0, 6).map((q, i) => `<button data-ai="sug" data-text="${esc(q)}">${ic(SUG_IC[i] || 'chat')}<span>${esc(q)}</span></button>`).join('')}</div>`;
+  }
+  /* ───────── Con qué IA hablar ───────── Todas gratis y abiertas. La lista vive en brain-learn.js (Neural Brain).
+     La que eliges contesta primero; si falla, sigue otra sola y te lo dice en el mensaje. */
+  const MODELS = () => (window.BrainLearn && BrainLearn.MODELS) || [], modelOf = id => MODELS().find(m => m.id === id);
+  const pickId = () => { let v = X.pick; if (v == null) { v = X.core.aiModel; if (v == null) { try { v = localStorage.getItem(KEY + '_model'); } catch {} } } return modelOf(v) ? v : ''; }; // '' = automática
+  const pickName = () => (modelOf(pickId()) || {name: 'Automática'}).name;
+  function setPick(id) {
+    X.pick = modelOf(id) ? id : ''; try { localStorage.setItem(KEY + '_model', X.pick); } catch {}
+    coreRef().set({aiModel: X.pick}, {merge: true}).catch(() => {});
+    const b = $('#aiModel span'); if (b) b.textContent = pickName();
+  }
+  const usedName = m => { const u = modelOf(m.used); return u ? u.name : String(m.model || '').split('/').pop().split(' · ')[0].slice(0, 28); };
+  const usedNote = m => { const a = modelOf(m.asked); return usedName(m) + (a && m.used !== m.asked ? ` · ${a.name} no contestó` : ''); };
+  function modelSheet(redo) { // redo: tu mensaje, para volver a contestarlo con la que toques
+    X.redo = redo || null; const cur = redo ? null : pickId(), S = X.mstates || {};
+    const row = (id, name, sub) => { const st = S[id]; return `<button class="mrow ${cur === id ? 'on' : ''}" data-ai="pickModel" data-id="${esc(id)}" aria-pressed="${cur === id}"><span class="bd"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${st && id ? `<em class="mst ${st}">${{ok: 'Lista', rest: 'Descansando', off: 'No disponible'}[st] || ''}</em>` : ''}<span class="mck">${cur === id ? ic('check', 2.2) : ''}</span></button>`; };
+    C().openSheet(`<h2>${redo ? 'Contestar con otra IA' : `Con qué IA hablas con ${esc(aiName())}`}</h2><div class="sub">Todas son gratis y abiertas. Si la que elijas no contesta, sigue otra sola.</div>
+      <div class="mlist" id="aiModels">${row('', 'Automática', 'Usa la mejor que esté libre')}${MODELS().map(m => row(m.id, m.name, m.by + ' · ' + m.good)).join('')}</div>`);
+  }
+  async function openModels(redo) {
+    modelSheet(redo); if (!BrainLearn.modelStates) return;
+    const st = await BrainLearn.modelStates(); if (!Object.keys(st).length) return; X.mstates = st;
+    const box = $('#aiModels'); if (box && $('#sheet').classList.contains('on')) { const y = $('#sheet').scrollTop; modelSheet(X.redo); $('#sheet').scrollTop = y; }
   }
   function listHTML() {
     if (!X.chats.length) return '<p class="hint" style="padding:0 10px">Aquí quedan tus conversaciones. Todo lo que hablan le sirve para conocerte mejor.</p>';
@@ -144,11 +167,12 @@
     const body = log.closest('.ai-chat'); if (body) body.classList.toggle('is-empty', !arr.length);
     const sg = $('#aiSugg'); if (sg) sg.hidden = arr.length > 0;
     const md = C().md, h = new Date().getHours(), hi = h < 6 ? 'Buenas noches' : h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches', fn = C().firstName();
-    log.innerHTML = arr.length ? arr.map(m => m.role === 'user' ? `<div class="msg user">${esc(m.content)}</div>` : `<div class="msg ai ${m.typing ? 'typing' : ''}" data-mid="${esc(m.id || '')}"><div class="ai-avatar">${mark(m.typing, m.typing ? 'pensando' : m.id && 'm' + m.id)}</div><div class="ai-content">
-        <div class="ai-mname">${esc(aiName())}${m.model && !m.typing ? `<small>${esc(String(m.model).split('/').pop().slice(0, 28))}</small>` : ''}</div>
+    log.innerHTML = arr.length ? arr.map(m => m.role === 'user' ? `<div class="msg user">${esc(m.content)}</div>` : `<div class="msg ai ${m.typing ? 'typing' : ''}" data-mid="${esc(m.id || '')}"${m.ask ? ` data-ask="${esc(m.ask)}"` : ''}><div class="ai-avatar">${mark(m.typing, m.typing ? 'pensando' : m.id && 'm' + m.id)}</div><div class="ai-content">
+        <div class="ai-mname">${esc(aiName())}${m.model && !m.typing ? `<small>${esc(usedNote(m))}</small>` : ''}</div>
         ${m.typing ? `<span class="ai-think ai-shimmer">${esc(m.status || 'Pensando con todo lo que sé de ti…')}</span>` : md(m.content)}
         ${(m.actions || []).map((a, i) => actionCard(m, a, i)).join('')}
-        ${!m.typing && m.id ? `<div class="ai-mfoot"><button class="mini" data-ai="copy" title="Copiar">${ic('copy')}</button><button class="mini ${m.fb === 1 ? 'on' : ''}" data-ai="fb" data-v="1" title="Buena respuesta">${thumb(true)}</button><button class="mini ${m.fb === -1 ? 'on' : ''}" data-ai="fb" data-v="-1" title="Mala respuesta">${thumb(false)}</button><span class="sp"></span>${m.learned ? `<span class="chip tiny live" title="${esc((m.learnedText || []).join(' · '))}"><i></i>Aprendí ${m.learned === 1 ? 'algo nuevo' : m.learned + ' cosas nuevas'} de ti</span>` : ''}</div>` : ''}</div></div>`).join('')
+        ${m.failed ? `<div class="row" style="margin-top:10px"><button class="btn pri sm" data-ai="retry">Reintentar</button><button class="btn sm" data-ai="redo">Elegir otra IA</button></div>` : ''}
+        ${!m.typing && m.id ? `<div class="ai-mfoot"><button class="mini" data-ai="copy" title="Copiar">${ic('copy')}</button><button class="mini" data-ai="redo" title="Contestar con otra IA" aria-label="Contestar con otra IA"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5"/></svg></button><button class="mini ${m.fb === 1 ? 'on' : ''}" data-ai="fb" data-v="1" title="Buena respuesta">${thumb(true)}</button><button class="mini ${m.fb === -1 ? 'on' : ''}" data-ai="fb" data-v="-1" title="Mala respuesta">${thumb(false)}</button><span class="sp"></span>${m.learned ? `<span class="chip tiny live" title="${esc((m.learnedText || []).join(' · '))}"><i></i>Aprendí ${m.learned === 1 ? 'algo nuevo' : m.learned + ' cosas nuevas'} de ti</span>` : ''}</div>` : ''}</div></div>`).join('')
       : `<div class="ai-hello"><zelda-bot class="zhero" view="full" k="hero" play aria-label="${esc(aiName())}"></zelda-bot><h2>${hi}${fn ? `, <em>${esc(fn)}</em>` : ''}</h2><p>Soy ${esc(aiName())}. Conozco tus cerebros, lo que haces en Nova Hub y VORTEX, tus bots${X.core.gcal ? ' y tu agenda' : ''}. ¿En qué te ayudo hoy?</p></div>`;
     if (scroll && arr.length) setTimeout(() => scrollTo({top: document.body.scrollHeight, behavior: 'smooth'}), 40);
   }
@@ -172,17 +196,31 @@
       }
       const id = X.cur, arr = X.msgs[id] = X.msgs[id] || [];
       const um = {id: nid(), chat: id, role: 'user', content: q, ts: Date.now()}; arr.push(um); sub('msgs').doc(um.id).set(um).catch(() => {});
-      const tm = {role: 'assistant', typing: true, content: ''}; arr.push(tm); paintLog(true);
-      const hist = arr.filter(m => !m.typing && m !== um).slice(-10).map(m => ({role: m.role, content: m.content}));
-      let r;
-      try { r = await c.L.chat([{role: 'system', content: A.coreSystem(ctx(q)) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist, {role: 'user', content: q}], {maxTokens: 1600, timeout: 100000}); }
-      catch { arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', content: '**No pude pensar ahora mismo.** Las IAs gratuitas no respondieron; inténtalo en un momento.', ts: Date.now()}); paintLog(true); return; }
-      const pa = A.parseActions(r.text), am = {id: nid(), chat: id, role: 'assistant', content: pa.text || r.text, actions: pa.actions, done: [], ts: Date.now(), model: r.model};
-      arr[arr.indexOf(tm)] = am; paintLog(true); zTalk((pa.text || '').length);
-      sub('msgs').doc(am.id).set(am).catch(() => {});
-      sub('chats').doc(id).set({updatedAt: Date.now(), count: arr.filter(m => m.id).length}, {merge: true}).catch(() => {});
-      learnFrom(q, am);
+      await answer(id, um, pickId());
     } finally { X.busy = false; }
+  }
+  async function answer(id, um, pick, again) { // contesta «um» con la IA elegida ('' = automática)
+    const c = C(), q = um.content, arr = X.msgs[id], tm = {role: 'assistant', typing: true, content: ''};
+    const hist = arr.slice(0, arr.indexOf(um)).filter(m => !m.typing && !m.failed).slice(-10).map(m => ({role: m.role, content: m.content}));
+    arr.push(tm); paintLog(true);
+    let r;
+    try { r = await c.L.chat([{role: 'system', content: A.coreSystem(ctx(q)) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist, {role: 'user', content: q}], {maxTokens: 1600, timeout: 100000, task: 'chat', pick: pick || undefined}); }
+    catch { arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', failed: true, ask: um.id, content: '**No pude pensar ahora mismo.** Ninguna de las IAs gratuitas respondió. Tu mensaje sigue aquí.', ts: Date.now()}); paintLog(true); return; }
+    const pa = A.parseActions(r.text), am = {id: nid(), chat: id, role: 'assistant', content: pa.text || r.text, actions: pa.actions, done: [], ts: Date.now(), model: r.model, used: r.used || '', asked: pick || ''};
+    arr[arr.indexOf(tm)] = am; paintLog(true); zTalk((pa.text || '').length);
+    sub('msgs').doc(am.id).set(am).catch(() => {});
+    sub('chats').doc(id).set({updatedAt: Date.now(), count: arr.filter(m => m.id).length}, {merge: true}).catch(() => {});
+    if (!again) learnFrom(q, am);
+  }
+  function askedBy(el) { // el mensaje tuyo que originó esta respuesta
+    const arr = X.msgs[X.cur] || [], box = el.closest('[data-mid]'); if (box && box.dataset.ask) return arr.find(m => m.id === box.dataset.ask) || null;
+    const i = box ? arr.findIndex(m => m.id === box.dataset.mid) : -1;
+    return i < 0 ? null : arr.slice(0, i).reverse().find(m => m.role === 'user') || null;
+  }
+  async function redoWith(um, pick) {
+    if (X.busy || !um) return; const id = X.cur, arr = X.msgs[id]; if (!arr || !arr.includes(um)) return; X.busy = true;
+    const hadFail = arr.some(m => m.failed && m.ask === um.id); X.msgs[id] = arr.filter(m => !(m.failed && m.ask === um.id));
+    try { await answer(id, um, pick, !hadFail); } finally { X.busy = false; }
   }
   async function learnFrom(q, am) { // aprende de sí mismo: guarda lo nuevo que le contaste
     if (q.length < 12) return;
@@ -543,6 +581,10 @@
       case 'openNB': window.open(NB_URL + (d.path || ''), '_blank', 'noopener'); break;
       case 'sug': send(d.text); break;
       case 'copy': { const mid = t.closest('[data-mid]').dataset.mid, m = (X.msgs[X.cur] || []).find(x => x.id === mid); if (m && navigator.clipboard) navigator.clipboard.writeText(m.content || '').then(() => toast('Copiado')).catch(() => {}); break; }
+      case 'models': openModels(); break;
+      case 'pickModel': { const rd = X.redo; X.redo = null; C().closeSheet(); if (rd) redoWith(rd, d.id); else { setPick(d.id); toast(d.id ? `Ahora hablas con ${pickName()}` : 'Automática: elige la mejor que esté libre'); } break; }
+      case 'redo': { if (X.busy) { toast('Espera a que termine de contestar'); break; } const um = askedBy(t); if (um) openModels(um); break; }
+      case 'retry': redoWith(askedBy(t), pickId()); break;
       case 'newChat': X.cur = null; localStorage.removeItem(KEY + '_chat'); C().closeSheet(); setTab('chat'); setTimeout(() => { const i = $('#aiIn'); if (i && innerWidth > 720) i.focus(); }, 60); break;
       case 'toggleList': C().openSheet(`<div class="ai-chatlist ai-sheetlist">${listHTML()}</div>`); break;
       case 'openChat': if (e.target.closest('[data-ai="delChat"]')) break; X.cur = d.id; localStorage.setItem(KEY + '_chat', X.cur); C().closeSheet(); if (X.tab !== 'chat') setTab('chat'); else { paintList(); paintLog(true); } break;
