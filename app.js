@@ -7,10 +7,10 @@
 (function () {
   'use strict';
   const A = window.AICoreLib; if (!A || !window.MI) return;
-  const C = () => window.MI.core();
+  const C = () => window.MI.core(), ML = window.MisLlaves;
   const NB_URL = window.MI.NB_URL;
   const KEY = 'nb_ai';
-  const X = {waits: {}, tab: localStorage.getItem(KEY + '_tab') || 'chat', uid: null, core: {}, coreReady: false, facts: [], chats: [], cur: localStorage.getItem(KEY + '_chat') || null,
+  const X = {waits: {}, keys: {}, keysReady: false, tab: localStorage.getItem(KEY + '_tab') || 'chat', uid: null, core: {}, coreReady: false, facts: [], chats: [], cur: localStorage.getItem(KEY + '_chat') || null,
     msgs: {}, watches: [], reports: [], proposals: [], growth: [], busy: false, running: new Set(), unsubs: [], q: '', cat: 'all', open: new Set(), chatList: false, analyzing: false, learning: false, gsync: false, autoRan: false, burst: 0};
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -23,13 +23,14 @@
   const live = () => !!$('#aiRoot');
 
   /* ───────── Datos ───────── */
-  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null, waits: {}}); }
+  function detach() { X.unsubs.forEach(f => { try { f(); } catch {} }); X.unsubs = []; Object.assign(X, {uid: null, core: {}, coreReady: false, facts: [], chats: [], msgs: {}, watches: [], reports: [], proposals: [], growth: [], autoRan: false, pick: null, waits: {}, keys: {}, keysReady: false}); }
   function attach() {
     const S = C().S; if (!S.user) return detach(); if (X.uid === S.user.uid) return; detach(); X.uid = S.user.uid;
     const on = (q, fn) => X.unsubs.push(q.onSnapshot(fn, e => console.warn('Mi iA', e && e.message)));
     on(coreRef(), d => { const first = !X.coreReady; X.core = d.exists ? d.data() : {}; X.coreReady = true; if (!d.exists && !d.metadata.fromCache) createCore(); if (first) afterLoad(); schedule(); });
     on(sub('notes'), s => { const before = X.facts.length; X.facts = s.docs.map(d => Object.assign({id: d.id}, d.data())); if (before && X.facts.length > before) X.burst = Date.now(); schedule(); });
     on(sub('chats').orderBy('updatedAt', 'desc').limit(60), s => { X.chats = s.docs.map(d => Object.assign({id: d.id}, d.data())); schedule(); });
+    on(sub('llaves'), s => { X.keys = {}; s.docs.forEach(d => { if (ML && ML.PROV[d.id] && d.data().key) X.keys[d.id] = d.data(); }); X.keysReady = true; const b = $('#aiModel span'); if (b) b.textContent = pickName(); schedule(); });
     on(sub('watches'), s => { X.watches = s.docs.map(d => Object.assign({id: d.id}, d.data())).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); schedule(); autoRun(); });
     on(sub('reports').orderBy('at', 'desc').limit(40), s => { const prev = new Set(X.reports.map(r => r.id)); X.reports = s.docs.map(d => Object.assign({id: d.id}, d.data())); notifyNew(prev); schedule(); badge(); });
     on(sub('proposals').orderBy('at', 'desc').limit(40), s => { X.proposals = s.docs.map(d => Object.assign({id: d.id}, d.data())); schedule(); badge(); });
@@ -94,7 +95,7 @@
     if (!full) scrollTo(0, y);
   }
   const TITLES = {chat: '', grow: 'Crecimiento', watch: 'Vigilancias', bots: 'Tus bots', mem: 'Memoria', conn: 'Conexiones', guide: 'Tu guía'};
-  const DESCS = {grow: 'Cuánto sabe de ti y cómo ha crecido con el tiempo.', watch: 'Lo que vigila por ti, con sus informes y alertas.', bots: 'Cómo va cada bot de Nova Bot Lab y las mejoras que propone.', mem: 'Tu perfil y todo lo que recuerda de ti.', conn: 'Tus apps, Google, avisos y su personalidad.', guide: 'Cómo funciona, explicado con tus propios datos.'};
+  const DESCS = {grow: 'Cuánto sabe de ti y cómo ha crecido con el tiempo.', watch: 'Lo que vigila por ti, con sus informes y alertas.', bots: 'Cómo va cada bot de Nova Bot Lab y las mejoras que propone.', mem: 'Tu perfil y todo lo que recuerda de ti.', conn: 'Tus API Keys, apps, Google, avisos y su personalidad.', guide: 'Cómo funciona, explicado con tus propios datos.'};
   const pageHead = () => `<div class="ai-pagehead"><h1>${esc(TITLES[X.tab])}</h1><p>${esc(DESCS[X.tab] || '')}</p></div>`;
   const mark = (think, k) => `<zelda-bot class="zmark" view="head"${k ? ` k="${esc(k)}"` : ''} mood="${think ? 'think' : 'idle'}"></zelda-bot>`; // Zelda, su agente personal en 3D
   const zTalk = n => { const z = [...document.querySelectorAll('#aiLog .msg.ai zelda-bot')].pop(); if (z && z.flash) z.flash('talk', Math.min(7000, 1200 + n * 12)); };
@@ -126,7 +127,16 @@
   }
   /* ───────── Con qué IA hablar ───────── Todas gratis y abiertas. La lista vive en brain-learn.js (Neural Brain).
      La que eliges contesta primero; si falla, sigue otra sola y te lo dice en el mensaje. */
-  const MODELS = () => (window.BrainLearn && BrainLearn.MODELS) || [], modelOf = id => MODELS().find(m => m.id === id);
+  /* Con tu API Key: el id es «own:servicio:modelo». Si falla, contesta una gratis y el mensaje dice por qué. */
+  const own = id => { const m = /^own:([a-z]+):(.+)$/.exec(id || ''); return m && ML && ML.PROV[m[1]] ? {prov: m[1], model: m[2]} : null; };
+  function ownOf(id) { const o = own(id), k = o && X.keys[o.prov]; if (!o || (!k && X.keysReady)) return null; const m = k && (k.models || []).find(x => x.id === o.model); return {id, own: true, name: m ? m.name : o.model.split('/').pop(), by: ML.PROV[o.prov].name}; }
+  const myProvs = () => ML ? Object.keys(ML.PROV).filter(p => X.keys[p]) : [];
+  async function askOwn(id, msgs) {
+    for (let i = 0; i < 20 && !X.keysReady; i++) await new Promise(ok => setTimeout(ok, 200)); // recién abierta: espera a que lleguen tus llaves
+    const o = own(id), k = X.keys[o.prov]; if (!k) throw new Error('ya no está tu llave');
+    const r = await ML.chat(o.prov, k.key, o.model, msgs, {timeout: 100000}); return {text: r.text, model: r.model, used: id};
+  }
+  const MODELS = () => (window.BrainLearn && BrainLearn.MODELS) || [], modelOf = id => MODELS().find(m => m.id === id) || ownOf(id);
   const pickId = () => { let v = X.pick; if (v == null) { v = X.core.aiModel; if (v == null) { try { v = localStorage.getItem(KEY + '_model'); } catch {} } } return modelOf(v) ? v : ''; }; // '' = automática
   const pickName = () => (modelOf(pickId()) || {name: 'Automática'}).name;
   function setPick(id) {
@@ -135,17 +145,62 @@
     const b = $('#aiModel span'); if (b) b.textContent = pickName();
   }
   const usedName = m => { const u = modelOf(m.used); return u ? u.name : String(m.model || '').split('/').pop().split(' · ')[0].slice(0, 28); };
-  const usedNote = m => { const a = modelOf(m.asked); return usedName(m) + (a && m.used !== m.asked ? ` · ${a.name} no contestó` : ''); };
+  const usedNote = m => { const a = modelOf(m.asked); return usedName(m) + (a && m.used !== m.asked ? ` · ${a.name}${m.why ? ': ' + m.why : ' no contestó'}` : ''); };
+  const mstate = st => `<em class="mst ${st}">${{ok: 'Lista', rest: 'Descansando', off: 'No disponible'}[st] || ''}</em>`;
   function modelSheet(redo) { // redo: tu mensaje, para volver a contestarlo con la que toques
     X.redo = redo || null; const cur = redo ? null : pickId(), S = X.mstates || {};
-    const row = (id, name, sub) => { const st = S[id]; return `<button class="mrow ${cur === id ? 'on' : ''}" data-ai="pickModel" data-id="${esc(id)}" aria-pressed="${cur === id}"><span class="bd"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${st && id ? `<em class="mst ${st}">${{ok: 'Lista', rest: 'Descansando', off: 'No disponible'}[st] || ''}</em>` : ''}<span class="mck">${cur === id ? ic('check', 2.2) : ''}</span></button>`; };
-    C().openSheet(`<h2>${redo ? 'Contestar con otra IA' : `Con qué IA hablas con ${esc(aiName())}`}</h2><div class="sub">Todas son gratis y abiertas. Si la que elijas no contesta, sigue otra sola.</div>
-      <div class="mlist" id="aiModels">${row('', 'Automática', 'Usa la mejor que esté libre')}${MODELS().map(m => row(m.id, m.name, m.by + ' · ' + m.good)).join('')}</div>`);
+    const row = (id, name, sub) => { const st = S[id]; return `<button class="mrow ${cur === id ? 'on' : ''}" data-ai="pickModel" data-id="${esc(id)}" aria-pressed="${cur === id}"><span class="bd"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${st && id ? mstate(st) : ''}<span class="mck">${cur === id ? ic('check', 2.2) : ''}</span></button>`; };
+    const ps = myProvs(), many = ps.reduce((n, p) => n + X.keys[p].models.length, 0) > 8;
+    const mine = ps.map(p => { const L = X.keys[p].models || [], has = L.some(m => cur === `own:${p}:${m.id}`); return `<details class="mgrp" ${has || (ps.length === 1 && L.length <= 12) ? 'open data-o' : ''}><summary><b>${esc(ML.PROV[p].name)}</b><small>${L.length} ${L.length === 1 ? 'modelo' : 'modelos'}</small></summary>${L.map(m => row(`own:${p}:${m.id}`, m.name, m.id)).join('')}</details>`; }).join('');
+    C().openSheet(`<h2>${redo ? 'Contestar con otra IA' : `Con qué IA hablas con ${esc(aiName())}`}</h2><div class="sub">${ps.length ? 'Las de tu API Key se cobran en tu cuenta de ese servicio. Si la que elijas no contesta, sigue una gratis.' : 'Todas son gratis y abiertas. Si la que elijas no contesta, sigue otra sola.'}</div>
+      ${many ? `<label class="search msearch">${ic('search')}<input id="mSearch" type="search" placeholder="Buscar modelo" aria-label="Buscar modelo" autocomplete="off"></label>` : ''}
+      <div class="mlist" id="aiModels">${row('', 'Automática', 'Usa la mejor gratis que esté libre')}<div class="mttl">Con tu API Key</div>${mine}<button class="mkeys" data-ai="goKeys">${ic('plus')}${ps.length ? 'Administrar mis API Keys' : 'Agregar Claude, ChatGPT, Gemini…'}</button><div class="mttl">Gratis</div>${MODELS().map(m => row(m.id, m.name, m.by + ' · ' + m.good)).join('')}</div>`);
+  }
+  function filterModels(q) {
+    const w = q.toLowerCase().split(/\s+/).filter(Boolean), box = $('#aiModels'); if (!box) return;
+    box.querySelectorAll('.mrow').forEach(b => { const t = b.textContent.toLowerCase() + ' ' + b.dataset.id; b.hidden = !w.every(x => t.includes(x)); });
+    box.querySelectorAll('.mgrp').forEach(g => { g.hidden = !g.querySelector('.mrow:not([hidden])'); g.open = w.length ? !g.hidden : g.hasAttribute('data-o'); });
+    box.querySelectorAll('.mttl,.mkeys').forEach(t => { t.hidden = !!w.length; });
+  }
+  /* ───────── Tus API Keys (Conexiones y ajustes) ───────── */
+  function keysBlock() {
+    if (!ML) return '';
+    const n = myProvs().length;
+    return `<div class="eyebrow" style="margin-top:4px" id="misLlaves">Tus API Keys</div><div class="glass kgrid">${Object.entries(ML.PROV).map(([id, p]) => { const on = !!X.keys[id];
+      return `<button class="ktile ${on ? 'on' : ''}" data-ai="keyOpen" data-id="${id}" aria-label="${esc(p.name)}: ${on ? 'llave guardada, cambiar' : 'agregar llave'}"><span class="kico">${kIcon(id)}<i>${ic(on ? 'check' : 'plus', 3)}</i></span><b>${esc(p.name)}</b></button>`; }).join('')}</div>
+      <p class="hint">${n ? 'Elige el modelo en la caja del chat. Toca un icono para cambiar o quitar su llave.' : 'Toca una IA y pega tu llave. Se guarda en tu cuenta.'}</p>`;
+  }
+  /* Iconos propios (no son los logotipos de cada marca) */
+  const KI = {claude: '<path d="M20 4c-7 0-12 4-13 11l-3 5"/><path d="M20 4c0 7-4 11-11 11H7"/><path d="M8 14l6-5"/>', openai: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M9 11.5h.01M12.5 11.5h.01M16 11.5h.01" stroke-width="2.4"/>', gemini: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>', openrouter: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 12h3c4 0 3-6 7-6M10 12c4 0 3 6 7 6"/>', groq: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>'};
+  const kIcon = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KI[id] || ''}</svg>`;
+  function keySheet(id) {
+    const p = ML.PROV[id], k = X.keys[id];
+    C().openSheet(`<h2>${esc(p.name)}</h2><div class="sub">${k ? `Llave guardada ····${esc(k.key.slice(-4))} · ${(k.models || []).length === 1 ? '1 modelo' : (k.models || []).length + ' modelos'}. Pega otra para cambiarla.` : `${esc(p.by)}. Pega tu API Key: se comprueba y se guarda en tu cuenta.`}</div>
+      <form id="keyForm" data-id="${id}"><div class="field"><label for="keyIn">API Key</label><input class="inp keyin" id="keyIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(p.ph)}"></div>
+      <p class="keyerr" id="keyErr" role="alert" hidden></p>
+      <button class="btn pri block" id="keySave" style="margin-top:12px">Comprobar y guardar</button></form>
+      <div class="row" style="margin-top:12px"><a class="btn sm" href="${p.url}" target="_blank" rel="noopener">${ic('link')}Conseguir mi llave</a>${k ? `<button class="btn sm" data-ai="keyRefresh" data-id="${id}">Actualizar modelos</button><button class="btn sm danger" data-ai="keyDel" data-id="${id}">${ic('trash')}Quitar</button>` : ''}</div>
+      <p class="hint">${ic('info')}${id === 'groq' ? 'Tiene plan gratis con límites.' : id === 'gemini' ? 'Algunos modelos tienen uso gratis con límites; los demás se cobran en tu cuenta de Google.' : 'Se cobra por uso en tu cuenta de ese servicio, aparte de cualquier suscripción mensual que pagues.'} Solo se usa para contestarte en el chat.</p>`);
+  }
+  async function keySave(id, key) {
+    const p = ML.PROV[id], b = $('#keySave'), er = $('#keyErr'), say = t => { if (er && er.isConnected) { er.textContent = t; er.hidden = !t; } };
+    key = String(key || '').replace(/\s+/g, ''); if (!key) { say('Pega tu llave primero.'); return; } if (/[^\x21-\x7e]/.test(key)) { say('Esa llave tiene caracteres raros. Cópiala de nuevo completa.'); return; }
+    say(''); if (b) { b.disabled = true; b.textContent = 'Comprobando…'; } const uid = X.uid;
+    try {
+      const models = await ML.models(id, key); if (uid !== X.uid) return;
+      try { await sub('llaves').doc(id).set({key, models, at: Date.now()}); } catch { say('La llave es buena, pero no se pudo guardar en tu cuenta. Revisa tu internet.'); return; }
+      X.keys[id] = {key, models, at: Date.now()}; if (er && er.isConnected) C().closeSheet(); if (live()) paint(); toast(`${p.name}: llave guardada, ${models.length === 1 ? '1 modelo' : models.length + ' modelos'}`);
+    } catch (e) { say(`No se guardó: ${e.message}.`); } finally { if (b && b.isConnected) { b.disabled = false; b.textContent = 'Comprobar y guardar'; } }
+  }
+  async function keyRefresh(id, quiet) { // vuelve a pedir la lista de modelos de esa llave
+    const k = X.keys[id], uid = X.uid; if (!k) return;
+    try { const models = await ML.models(id, k.key); if (uid !== X.uid || !X.keys[id] || X.keys[id].key !== k.key) return; await sub('llaves').doc(id).set({models, at: Date.now()}, {merge: true}); if (!quiet) toast(`${models.length} modelos disponibles`); }
+    catch (e) { if (!quiet) toast(`${ML.PROV[id].name}: ${e.message || 'no se pudo'}`); }
   }
   async function openModels(redo) {
-    modelSheet(redo); if (!BrainLearn.modelStates) return;
+    modelSheet(redo); myProvs().forEach(p => { if (Date.now() - (X.keys[p].at || 0) > 864e5) keyRefresh(p, true); }); if (!BrainLearn.modelStates) return;
     const st = await BrainLearn.modelStates(); if (!Object.keys(st).length) return; X.mstates = st;
-    const box = $('#aiModels'); if (box && $('#sheet').classList.contains('on')) { const y = $('#sheet').scrollTop; modelSheet(X.redo); $('#sheet').scrollTop = y; }
+    const box = $('#aiModels'); if (box) box.querySelectorAll('.mrow').forEach(b => { const v = st[b.dataset.id]; if (!v || !b.dataset.id) return; const o = b.querySelector('.mst'); if (o) o.remove(); b.querySelector('.mck').insertAdjacentHTML('beforebegin', mstate(v)); });
   }
   function listHTML() {
     if (!X.chats.length) return '<p class="hint" style="padding:0 10px">Aquí quedan tus conversaciones. Todo lo que hablan le sirve para conocerte mejor.</p>';
@@ -203,19 +258,21 @@
     const c = C(), q = um.content, arr = X.msgs[id], tm = {role: 'assistant', typing: true, content: ''};
     const hist = arr.slice(0, arr.indexOf(um)).filter(m => !m.typing && !m.failed).slice(-10).map((m, i, a) => ({role: m.role, content: A.clip(m.content, i >= a.length - 2 ? 1000 : 300)}));
     arr.push(tm); paintLog(true);
-    let r = null;
+    let r = null, why = '';
+    const build = (max, nh) => [{role: 'system', content: A.coreSystem(Object.assign(ctx(q), {max})) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist.slice(-nh), {role: 'user', content: q}];
+    if (own(pick)) { try { r = await askOwn(pick, build(13000, 10)); } catch (e) { why = (e && e.message) || 'no contestó'; tm.status = 'Tu IA no contestó, sigo con una gratis…'; paintLog(); } }
     // Si ninguna IA contesta, insiste sola con un mensaje cada vez más corto (cabe en más IAs) antes de avisarte.
-    for (const [wait, max, nh] of [[0, 13000, 10], [4000, 8000, 4], [15000, 5000, 2]]) {
+    if (!r) for (const [wait, max, nh] of [[0, 13000, 10], [4000, 8000, 4], [15000, 5000, 2]]) {
       if (wait) { tm.status = 'Buscando otra IA libre…'; paintLog(); await new Promise(ok => setTimeout(ok, wait)); }
-      try { r = await c.L.chat([{role: 'system', content: A.coreSystem(Object.assign(ctx(q), {max})) + (window.VozLimpia ? VozLimpia.HINT : '')}, ...hist.slice(-nh), {role: 'user', content: q}], {maxTokens: 1400, timeout: 100000, task: 'chat', pick: pick || undefined}); break; } catch {}
+      try { r = await c.L.chat(build(max, nh), {maxTokens: 1400, timeout: 100000, task: 'chat', pick: own(pick) ? undefined : pick || undefined}); break; } catch {}
     }
     if (!r) { // todas en su límite: tu mensaje se queda en espera y se contesta solo en cuanto una se libere
       const n = X.waits[um.id] = (X.waits[um.id] || 0) + 1, min = [1, 2, 5, 10][Math.min(n, 4) - 1];
-      arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', failed: true, ask: um.id, content: `**Las IAs gratis están en su límite.** Tu mensaje está guardado: vuelvo a intentar ${min === 1 ? 'en 1 minuto' : `en ${min} minutos`} y te contesto aquí, sin que hagas nada (con la app abierta).`, ts: Date.now()}); paintLog(true);
+      arr.splice(arr.indexOf(tm), 1); arr.push({id: '', role: 'assistant', failed: true, ask: um.id, content: `${why ? `**Tu IA elegida no contestó: ${why}.** ` : ''}**Las IAs gratis están en su límite.** Tu mensaje está guardado: vuelvo a intentar ${min === 1 ? 'en 1 minuto' : `en ${min} minutos`} y te contesto aquí, sin que hagas nada (con la app abierta).`, ts: Date.now()}); paintLog(true);
       setTimeout(() => autoRetry(id, um), min * 60000); return;
     }
     delete X.waits[um.id];
-    const pa = A.parseActions(r.text), am = {id: nid(), chat: id, role: 'assistant', content: pa.text || r.text, actions: pa.actions, done: [], ts: Date.now(), model: r.model, used: r.used || '', asked: pick || ''};
+    const pa = A.parseActions(r.text), am = {id: nid(), chat: id, role: 'assistant', content: pa.text || r.text, actions: pa.actions, done: [], ts: Date.now(), model: r.model, used: r.used || '', asked: pick || ''}; if (why) am.why = why;
     arr[arr.indexOf(tm)] = am; paintLog(true); zTalk((pa.text || '').length);
     sub('msgs').doc(am.id).set(am).catch(() => {});
     sub('chats').doc(id).set({updatedAt: Date.now(), count: arr.filter(m => m.id).length}, {merge: true}).catch(() => {});
@@ -519,7 +576,7 @@
     const st = a => { const s = S.status[a], on = S.conn[a] !== false; return on ? (s ? `Conectado · ${C().ago(s.at)} · ${s.items || 0} cosas vigiladas` : 'Conectado · esperando la primera sincronización') : 'Pausado'; };
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
     const PRJ = 'neural-brain-148a4', link = api => `https://console.cloud.google.com/apis/library/${api}?project=${PRJ}`;
-    return `<div class="eyebrow" style="margin-top:4px">Google</div><div class="glass list">
+    return keysBlock() + `<div class="eyebrow">Google</div><div class="glass list">
         <div class="set"><span class="lg ai-g">${gIcon()}</span><span class="bd"><b>Google Calendar</b><small>${gc ? `${gc.events.length} eventos en los próximos 14 días · sincronizado ${C().ago(gc.at)}` : 'Tus citas (como 🔥Tatuajes🔥) y eventos: los usa para tu agenda, resúmenes y vigilancias.'}</small></span>
           ${t ? `<button class="btn sm" data-ai="gsync" ${X.gsync ? 'disabled' : ''}>${X.gsync ? '<span class="spin"></span>' : ic('clock')}Sincronizar</button>` : `<button class="btn pri sm" data-ai="gconn">${g.cal ? 'Reconectar' : 'Conectar'}</button>`}</div>
         <div class="set"><span class="lg ai-g">${ic('chat')}</span><span class="bd"><b>Gmail (solo lectura)</b><small>${gm ? `${gm.items.length} correos sin leer recientes · ${C().ago(gm.at)}` : 'Opcional: lee los asuntos de tus correos sin leer para avisarte de lo importante. Nunca envía ni borra nada.'}</small></span>
@@ -597,6 +654,10 @@
       case 'sug': send(d.text); break;
       case 'copy': { const mid = t.closest('[data-mid]').dataset.mid, m = (X.msgs[X.cur] || []).find(x => x.id === mid); if (m && navigator.clipboard) navigator.clipboard.writeText(m.content || '').then(() => toast('Copiado')).catch(() => {}); break; }
       case 'models': openModels(); break;
+      case 'goKeys': C().closeSheet(); setTab('conn'); break;
+      case 'keyOpen': keySheet(d.id); break;
+      case 'keyRefresh': t.disabled = true; await keyRefresh(d.id); t.disabled = false; break;
+      case 'keyDel': if (confirm(`¿Quitar tu llave de ${ML.PROV[d.id].name} de tu cuenta?`)) { try { await sub('llaves').doc(d.id).delete(); C().closeSheet(); toast('Llave quitada'); } catch { toast('No se pudo quitar'); } } break;
       case 'pickModel': { const rd = X.redo; X.redo = null; C().closeSheet(); if (rd) redoWith(rd, d.id); else { setPick(d.id); toast(d.id ? `Ahora hablas con ${pickName()}` : 'Automática: elige la mejor que esté libre'); } break; }
       case 'redo': { if (X.busy) { toast('Espera a que termine de contestar'); break; } const um = askedBy(t); if (um) openModels(um); break; }
       case 'retry': redoWith(askedBy(t), pickId()); break;
@@ -643,9 +704,10 @@
       case 'export': exportAll(); break;
     }
   }, true);
-  document.addEventListener('submit', e => { if (e.target.id === 'aiForm') { e.preventDefault(); const i = $('#aiIn'), q = i.value; i.value = ''; i.style.height = 'auto'; send(q); } });
+  document.addEventListener('submit', e => { if (e.target.id === 'keyForm') { e.preventDefault(); keySave(e.target.dataset.id, $('#keyIn').value); return; } if (e.target.id === 'aiForm') { e.preventDefault(); const i = $('#aiIn'), q = i.value; i.value = ''; i.style.height = 'auto'; send(q); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'aiIn' && e.key === 'Enter' && !e.shiftKey && innerWidth > 720) { e.preventDefault(); $('#aiForm').requestSubmit(); } });
   document.addEventListener('input', e => {
+    if (e.target.id === 'mSearch') return filterModels(e.target.value);
     if (e.target.id === 'aiIn') { e.target.style.height = 'auto'; e.target.style.height = Math.min(200, e.target.scrollHeight) + 'px'; }
     if (e.target.id === 'aiMemQ') { X.q = e.target.value; clearTimeout(X.qT); X.qT = setTimeout(() => { paint(); const i = $('#aiMemQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); }
   });

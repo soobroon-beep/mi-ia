@@ -306,7 +306,7 @@
   function nav(k) { document.body.classList.remove('drawer'); document.querySelectorAll('[data-nav]').forEach(b => b.classList.toggle('on', b.dataset.nav === k || (b.dataset.nav === 'more' && ['mem', 'conn', 'guide'].includes(k)))); if (window.AICore) AICore.badge(); }
   function more() {
     const it = (k, i, t, d) => `<button class="set" data-ai="tab" data-k="${k}"><span class="bicon">${ic(i)}</span><span class="bd"><b>${t}</b><small>${d}</small></span></button>`;
-    openSheet(`<h2>${esc(S.user.displayName || 'Tu cuenta')}</h2><div class="sub">${esc(S.user.email || '')}</div><div class="glass list" style="margin-top:12px">${it('conn', 'link', 'Conexiones y ajustes', 'Tus apps, Google, avisos, su personalidad y el icono')}${it('guide', 'book', 'Guía', 'Cómo funciona, con tus propios datos')}
+    openSheet(`<h2>${esc(S.user.displayName || 'Tu cuenta')}</h2><div class="sub">${esc(S.user.email || '')}</div><div class="glass list" style="margin-top:12px">${it('conn', 'link', 'Conexiones y ajustes', 'Tus API Keys, apps, Google, avisos, personalidad e icono')}${it('guide', 'book', 'Guía', 'Cómo funciona, con tus propios datos')}
       <button class="set" data-mi="nb"><span class="bicon">${ic('net')}</span><span class="bd"><b>Abrir Neural Brain</b><small>Tus cerebros, enseñanzas y recuerdos</small></span>${ic('link')}</button>
       <button class="set" data-mi="logout"><span class="bicon">${ic('logout')}</span><span class="bd"><b>Cerrar sesión</b><small>${esc(S.user.email || '')}</small></span></button></div>`);
   }
