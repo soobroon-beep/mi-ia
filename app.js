@@ -201,7 +201,7 @@
   }
   async function answer(id, um, pick, again) { // contesta «um» con la IA elegida ('' = automática)
     const c = C(), q = um.content, arr = X.msgs[id], tm = {role: 'assistant', typing: true, content: ''};
-    const hist = arr.slice(0, arr.indexOf(um)).filter(m => !m.typing && !m.failed).slice(-10).map((m, i, a) => ({role: m.role, content: A.clip(m.content, i >= a.length - 2 ? 1200 : 400)}));
+    const hist = arr.slice(0, arr.indexOf(um)).filter(m => !m.typing && !m.failed).slice(-10).map((m, i, a) => ({role: m.role, content: A.clip(m.content, i >= a.length - 2 ? 1000 : 300)}));
     arr.push(tm); paintLog(true);
     let r = null;
     // Si ninguna IA contesta, insiste sola con un mensaje cada vez más corto (cabe en más IAs) antes de avisarte.
