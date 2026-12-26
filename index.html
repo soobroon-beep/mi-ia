@@ -49,12 +49,28 @@
     set: function (id) { cur = apply(id); try { localStorage.setItem(KEY, cur); } catch (e) {} document.querySelectorAll('img[data-appicon]').forEach(function (i) { i.src = window.MiIcon.src(i.dataset.appicon); }); return cur; }
   };
 })();
+/* Color del chat (Configuración → Color del chat). '' = el original. También acepta un color propio «#rrggbb».
+   Todo sale de una sola variable, --cc: los tonos se calculan en app.css (html[data-tono]). */
+(function () {
+  var KEY = 'nb_ai_tono', cur = '', root = document.documentElement;
+  var LIST = [['', 'Original', '#8b7cf6'], ['azul', 'Azul', '#4a86ff'], ['turquesa', 'Turquesa', '#1fb8cd'], ['jade', 'Jade', '#2bb684'], ['dorado', 'Dorado', '#d8a43c'], ['naranja', 'Naranja', '#f07f3c'], ['carmesi', 'Carmesí', '#e0445c'], ['rosa', 'Rosa', '#e567ab'], ['violeta', 'Violeta', '#a45cf5']];
+  function hex(id) { if (/^#[0-9a-f]{6}$/i.test(id || '')) return id; for (var i = 1; i < LIST.length; i++) if (LIST[i][0] === id) return LIST[i][2]; return ''; }
+  function apply(id) {
+    var h = hex(id), m = document.querySelector('meta[name="theme-color"]'), bar = '#0f0f11'; cur = h ? id : '';
+    if (h) { root.setAttribute('data-tono', ''); root.style.setProperty('--cc', h); bar = 'rgb(' + [15, 15, 17].map(function (v, i) { return Math.round(v * .94 + parseInt(h.substr(1 + i * 2, 2), 16) * .06); }).join(',') + ')'; }
+    else { root.removeAttribute('data-tono'); root.style.removeProperty('--cc'); }
+    if (m) m.setAttribute('content', bar); return cur;
+  }
+  try { apply(localStorage.getItem(KEY)); } catch (e) {}
+  window.MiTono = {list: LIST, get: function () { return cur; }, hex: function () { return hex(cur) || LIST[0][2]; }, name: function () { for (var i = 0; i < LIST.length; i++) if (LIST[i][0] === cur) return LIST[i][1]; return 'Tu color'; },
+    set: function (id, preview) { apply(id); if (!preview) try { localStorage.setItem(KEY, cur); } catch (e) {} return cur; }};
+})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="base.css?v=20">
-<link rel="stylesheet" href="app.css?v=20">
+<link rel="stylesheet" href="base.css?v=21">
+<link rel="stylesheet" href="app.css?v=21">
 </head>
 <body>
 <div id="app">
@@ -72,9 +88,9 @@
 <script src="../Neural-Brain-Claude/graphs.js"></script>
 <script src="zelda/zelda.js?v=2"></script>
 <script src="voz-limpia.js"></script>
-<script src="shell.js?v=20"></script>
-<script src="mis-llaves.js?v=20"></script>
-<script src="app.js?v=20"></script>
-<script src="widget-link.js?v=20"></script>
+<script src="shell.js?v=21"></script>
+<script src="mis-llaves.js?v=21"></script>
+<script src="app.js?v=21"></script>
+<script src="widget-link.js?v=21"></script>
 </body>
 </html>

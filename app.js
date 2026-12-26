@@ -27,7 +27,7 @@
   function attach() {
     const S = C().S; if (!S.user) return detach(); if (X.uid === S.user.uid) return; detach(); X.uid = S.user.uid;
     const on = (q, fn) => X.unsubs.push(q.onSnapshot(fn, e => console.warn('Mi iA', e && e.message)));
-    on(coreRef(), d => { const first = !X.coreReady; X.core = d.exists ? d.data() : {}; X.coreReady = true; if (!d.exists && !d.metadata.fromCache) createCore(); if (first) afterLoad(); schedule(); });
+    on(coreRef(), d => { const first = !X.coreReady; X.core = d.exists ? d.data() : {}; X.coreReady = true; if (X.core.chatColor != null && !X.tonoOpen && X.core.chatColor !== MiTono.get()) { MiTono.set(X.core.chatColor); } if (!d.exists && !d.metadata.fromCache) createCore(); if (first) afterLoad(); schedule(); });
     on(sub('notes'), s => { const before = X.facts.length; X.facts = s.docs.map(d => Object.assign({id: d.id}, d.data())); if (before && X.facts.length > before) X.burst = Date.now(); schedule(); });
     on(sub('chats').orderBy('updatedAt', 'desc').limit(60), s => { X.chats = s.docs.map(d => Object.assign({id: d.id}, d.data())); schedule(); });
     on(sub('llaves'), s => { X.keys = {}; s.docs.forEach(d => { if (ML && ML.PROV[d.id] && d.data().key) X.keys[d.id] = d.data(); }); X.keysReady = true; const b = $('#aiModel span'); if (b) b.textContent = pickName(); schedule(); });
@@ -98,7 +98,7 @@
   const TITLES = {chat: '', grow: 'Crecimiento', watch: 'Vigilancias', bots: 'Tus bots', mem: 'Memoria', conn: 'Conexiones', guide: 'Tu guía'};
   const DESCS = {grow: 'Cuánto sabe de ti y cómo ha crecido con el tiempo.', watch: 'Lo que vigila por ti, con sus informes y alertas.', bots: 'Cómo va cada bot de Nova Bot Lab y las mejoras que propone.', mem: 'Tu perfil y todo lo que recuerda de ti.', conn: 'Tus API Keys, apps, Google, avisos y su personalidad.', guide: 'Cómo funciona, explicado con tus propios datos.'};
   const pageHead = () => `<div class="ai-pagehead"><h1>${esc(TITLES[X.tab])}</h1><p>${esc(DESCS[X.tab] || '')}</p></div>`;
-  const mark = (think, k, mood) => `<zelda-bot class="zmark" view="full"${k ? ` k="${esc(k)}"` : ''} mood="${mood || (think ? 'think' : 'idle')}"></zelda-bot>`; // Zelda, su agente personal en 3D, de cuerpo entero
+  const mark = (think, k, mood) => `<zelda-bot class="zmark" view="head"${k ? ` k="${esc(k)}"` : ''} mood="${mood || (think ? 'think' : 'idle')}"></zelda-bot>`; // Zelda, su agente personal en 3D, en círculo
   function header() {
     const st = stats(), on = connCount(), t = TITLES[X.tab], cur = X.tab === 'chat' && X.cur && X.chats.find(c => c.id === X.cur);
     return `<div class="ai-head"><button class="ib ai-menu" data-mi="drawer" aria-label="Menú">${ic('menu')}</button>
@@ -643,6 +643,7 @@
         <button class="set" data-ai="openNB"><span class="bicon" style="width:34px;height:34px">${ic('brain')}</span><span class="bd"><b>Neural Brain · tus ${S.brains.length} cerebros</b><small>Su memoria vive ahí. Todo lo que les enseñas y lo que aprenden lo usa ${esc(aiName())}. Toca para abrirlo.</small></span>${ic('link')}</button></div>
       <div class="eyebrow">Avisos</div><div class="glass list"><div class="set"><span class="bicon" style="width:34px;height:34px">${ic('bolt')}</span><span class="bd"><b>Notificaciones</b><small>${perm === 'granted' ? 'Activadas: te avisa de alertas y de tu resumen diario.' : perm === 'denied' ? 'Bloqueadas en el navegador: actívalas en los permisos del sitio.' : perm === 'unsupported' ? 'Este navegador no permite avisos.' : 'Te avisa cuando un informe tiene una alerta.'}</small></span>${perm === 'default' ? '<button class="btn sm" data-ai="notif">Activar</button>' : ''}</div>
         <div class="set"><span class="bicon" style="width:34px;height:34px">${ic('home')}</span><span class="bd"><b>Widget de Zelda</b><small>El de tu pantalla de inicio lee tu resumen y te contesta. Para conectarlo, toca «Conectar» en el widget.</small></span><button class="btn sm" onclick="unlinkZeldaWidgets(this)">Desconectar</button></div></div>
+      <div class="eyebrow">Color del chat</div><div class="glass list"><button class="set" data-ai="tonoOpen"><span class="tono-dot" style="--c:${MiTono.hex()}"></span><span class="bd"><b>${esc(MiTono.name())}</b><small>Cambia el color de tu conversación y de la app.</small></span><span class="btn sm">Cambiar</span></button></div>
       <div class="eyebrow">Icono de la app</div><div class="ai-icons">${MiIcon.list.map(([id, t, d]) => `<button class="glass ai-icon ${MiIcon.get() === id ? 'on' : ''}" data-ai="appIcon" data-id="${id}" aria-pressed="${MiIcon.get() === id}"><img src="${MiIcon.src(256, id)}" alt="" width="96" height="96"><b>${t}</b><small>${d}</small>${MiIcon.get() === id ? `<span class="ai-icon-ok">${ic('check')}</span>` : ''}</button>`).join('')}</div>
       <p class="hint">${ic('info')}Se usa al instalar Mi iA. Si ya la tienes instalada y el icono de tu pantalla de inicio no cambia solo, desinstálala y vuelve a instalarla (Chrome → ⋮ → Agregar a la pantalla principal → Instalar).</p>
       <div class="eyebrow">Su personalidad</div>
@@ -652,6 +653,20 @@
       ${X.core.style ? `<div class="glass learn" style="margin-top:12px"><b style="font-size:13px">Lo que aprendió de cómo te gusta que te responda</b>${C().md(X.core.style)}</div>` : ''}
       <div class="eyebrow">Agentes</div><div class="glass list"><div class="set"><span class="bicon" style="width:34px;height:34px">${ic('rocket')}</span><span class="bd"><b>Listo para tus agentes de IA</b><small>Los agentes que crees se conectan aquí: leen esta misma memoria, escriben sus informes en Vigilancias y sus propuestas en Bots (siempre con tu aprobación), y se verán trabajando en el segundo piso de tu Sala de agentes.</small></span></div></div>
       <div class="eyebrow">Tus datos</div><div class="glass list"><button class="set" data-ai="export"><span class="bd"><b>Descargar la memoria de ${esc(aiName())}</b><small>Perfil, memoria, conversaciones, vigilancias, informes y propuestas.</small></span>${ic('down')}</button></div>`;
+  }
+  /* Color del chat: se ve al momento y se guarda en tu cuenta (_core.chatColor), así sale igual en todos tus aparatos */
+  function tonoSheet() {
+    const cur = MiTono.get(), own = cur[0] === '#';
+    C().openSheet(`<h2>Color del chat</h2><div class="sub">Se guarda en tu cuenta y sale igual en todos tus aparatos.</div>
+      <div class="tono-prev" aria-hidden="true"><div class="msg user">¿Qué tengo para hoy?</div><div class="msg ai"><div class="ai-avatar">${mark(false, 'tono')}</div><div class="ai-content"><div class="ai-mname">${esc(aiName())}</div><div class="md"><p>Así se ven tus conversaciones con este color.</p></div></div></div></div>
+      <div class="tonos" id="tonos">${MiTono.list.map(([id, n, h]) => `<button class="tono ${cur === id ? 'on' : ''}" data-ai="tono" data-id="${id}" aria-pressed="${cur === id}"><span class="tono-sw" style="--c:${h}">${ic('check', 2.6)}</span><span>${n}</span></button>`).join('')}
+        <label class="tono ${own ? 'on' : ''}" id="tonoOwn"><span class="tono-sw ${own ? '' : 'mix'}" style="--c:${own ? cur : 'transparent'}">${ic('check', 2.6)}<input type="color" id="tonoIn" value="${own ? cur : '#8b7cf6'}" aria-label="Elegir tu propio color"></span><span>Tu color</span></label></div>`);
+  }
+  function setTono(id, preview) {
+    X.tonoOpen = !!preview; const v = MiTono.set(id, preview), own = v[0] === '#', box = $('#tonos');
+    if (box) { box.querySelectorAll('button.tono').forEach(b => { const on = b.dataset.id === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); const o = $('#tonoOwn'), sw = o.querySelector('.tono-sw'); o.classList.toggle('on', own); if (own) { sw.classList.remove('mix'); sw.style.setProperty('--c', v); } }
+    if (preview) return; X.core.chatColor = v; if (X.tab === 'conn') schedule();
+    coreRef().set({chatColor: v}, {merge: true}).catch(() => toast('No se pudo guardar en tu cuenta; queda solo en este aparato'));
   }
   const gIcon = () => `<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
   async function exportAll() {
@@ -708,6 +723,8 @@
       case 'sug': send(d.text); break;
       case 'copy': { const mid = t.closest('[data-mid]').dataset.mid, m = (X.msgs[X.cur] || []).find(x => x.id === mid); if (m && navigator.clipboard) navigator.clipboard.writeText(m.content || '').then(() => toast('Copiado')).catch(() => {}); break; }
       case 'models': openModels(); break;
+      case 'tonoOpen': tonoSheet(); break;
+      case 'tono': setTono(d.id); break;
       case 'goKeys': C().closeSheet(); setTab('conn'); break;
       case 'keyOpen': keySheet(d.id); break;
       case 'capOpen': capSheet(); break;
@@ -763,11 +780,13 @@
     if (e.target.id === 'keyForm') { e.preventDefault(); keySave(e.target.dataset.id, $('#keyIn').value); return; } if (e.target.id === 'aiForm') { e.preventDefault(); const i = $('#aiIn'), q = i.value; i.value = ''; i.style.height = 'auto'; send(q); } });
   document.addEventListener('keydown', e => { if (e.target.id === 'aiIn' && e.key === 'Enter' && !e.shiftKey && innerWidth > 720) { e.preventDefault(); $('#aiForm').requestSubmit(); } });
   document.addEventListener('input', e => {
+    if (e.target.id === 'tonoIn') { setTono(e.target.value, true); return; }
     if (e.target.id === 'mSearch') return filterModels(e.target.value);
     if (e.target.id === 'aiIn') { e.target.style.height = 'auto'; e.target.style.height = Math.min(200, e.target.scrollHeight) + 'px'; }
     if (e.target.id === 'aiMemQ') { X.q = e.target.value; clearTimeout(X.qT); X.qT = setTimeout(() => { paint(); const i = $('#aiMemQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); }
   });
   document.addEventListener('change', e => {
+    if (e.target.id === 'tonoIn') { setTono(e.target.value); return; }
     if (e.target.id === 'aiNameIn' && e.target.value.trim()) { coreRef().set({aiName: e.target.value.trim().slice(0, 24)}, {merge: true}); toast('Ahora se llama ' + e.target.value.trim()); }
     if (e.target.id === 'aiInstr') { coreRef().set({instructions: e.target.value.trim()}, {merge: true}); toast('Guardado'); }
   });

@@ -213,13 +213,13 @@ body.side-off .ai-menu{display:grid}
 @media(max-width:860px){.welcome{grid-template-columns:1fr}.wl-r{display:none}.wl-l{padding:48px 26px}}
 
 /* ── Zelda · su agente personal en 3D (zelda/zelda.js) ── */
-/* De cuerpo entero y nítida: se dibuja al doble de tamaño y se muestra a la mitad, sin orilla difuminada */
+/* En círculo y nítida: se dibuja al doble de tamaño y se muestra a la mitad, con la orilla limpia en vez de difuminada */
 .zmark{width:100%;height:100%}
-.zmark canvas{width:200%!important;height:200%!important;transform:scale(.5);transform-origin:0 0}
-.ai-av{width:50px;height:50px;flex:0 0 50px;margin:0 2px 0 0}
-.msg.ai{grid-template-columns:68px minmax(0,1fr);gap:12px}.msg.ai .ai-avatar{width:68px;height:68px;margin:-8px 0 0}
+.zmark[view] canvas,.zmark[view] img{inset:auto;left:-11%;top:-11%;-webkit-mask-image:none;mask-image:none;clip-path:circle(48.5%)}
+.zmark[view] canvas{width:244%!important;height:244%!important;transform:scale(.5);transform-origin:0 0}.zmark[view] img{width:122%;height:122%}
+.ai-av{width:40px;height:40px;flex:0 0 40px;margin:0 6px 0 2px}
+.msg.ai{grid-template-columns:40px minmax(0,1fr);gap:12px}.msg.ai .ai-avatar{width:40px;height:40px;margin:-4px 0 0}
 .msg.ai .ai-mname{font-size:17px;letter-spacing:-.2px;color:var(--text);margin:0 0 4px}
-@media(max-width:700px){.msg.ai{grid-template-columns:56px minmax(0,1fr);gap:10px}.msg.ai .ai-avatar{width:56px;height:56px;margin:-6px 0 0 -4px}}
 /* Zelda escribe: puntitos mientras piensa y la respuesta palabra por palabra */
 .ai-wait{display:flex;align-items:center;gap:10px;min-height:28px}.ai-wait .ai-think{margin:0}
 .ai-dots{display:inline-flex;gap:4px;flex:none}.ai-dots i{width:6px;height:6px;border-radius:50%;background:var(--accent-2);animation:zdot 1.2s ease-in-out infinite}
@@ -236,3 +236,33 @@ body.side-off .ai-menu{display:grid}
 .zcore{position:absolute!important;left:50%;top:50%;width:calc(300px*var(--z,.7));height:calc(300px*var(--z,.7));transform:translate(-50%,-50%);cursor:pointer}
 .wl-orb{width:min(420px,82%);filter:none}.wl-orb zelda-bot{width:100%;height:100%;cursor:pointer}
 @media(max-width:860px){.ai-orbcard{height:440px}.zcore{top:34%}.zhero{width:min(250px,32vh);height:min(250px,32vh)}}
+
+/* ── Color del chat ── Sin data-tono todo queda como el original. Con color, cada tono sale de --cc (ver MiTono en index.html). */
+html[data-tono]{
+  --accent:var(--cc);--accent-2:color-mix(in srgb,var(--cc) 62%,#fff);--violet:var(--cc);--acc-bg:color-mix(in srgb,var(--cc) 15%,transparent);
+  --bg:color-mix(in srgb,#0f0f11 94%,var(--cc));--side:color-mix(in srgb,#0b0b0d 96%,var(--cc));--panel:color-mix(in srgb,#161619 91%,var(--cc));--panel2:color-mix(in srgb,#1c1c20 88%,var(--cc));
+  --hover:color-mix(in srgb,#202025 86%,var(--cc));--line:color-mix(in srgb,#25252a 87%,var(--cc));--line-2:color-mix(in srgb,#323238 80%,var(--cc));
+  --aurora:linear-gradient(135deg,var(--accent-2),var(--cc))
+}
+html[data-tono] .ai-head{background:color-mix(in srgb,var(--bg) 86%,transparent)}
+html[data-tono] .ai-composer{background:linear-gradient(transparent,var(--bg) 26%)}
+html[data-tono] .ai-chat.is-empty .ai-composer{background:none}
+html[data-tono] .cbox:focus-within{border-color:color-mix(in srgb,var(--cc) 55%,var(--line-2));box-shadow:0 18px 50px -20px rgba(0,0,0,.8),0 0 0 4px color-mix(in srgb,var(--cc) 10%,transparent)}
+html[data-tono] .msg.user{background:color-mix(in srgb,#17171a 72%,var(--cc));border-color:color-mix(in srgb,#2a2a30 62%,var(--cc))}
+html[data-tono] .send{background:var(--accent-2)}html[data-tono] .send:hover{background:color-mix(in srgb,var(--cc) 45%,#fff)}
+html[data-tono] .md code{color:var(--accent-2)}
+html[data-tono] .sheet{background:var(--panel)}
+html[data-tono] .ktile.on .kico{border-color:color-mix(in srgb,var(--cc) 45%,transparent)}
+html[data-tono] .ai-guide-hero{background:radial-gradient(ellipse at 90% 0,var(--acc-bg),transparent 55%),var(--panel)}
+html[data-tono] .ai-icon-ok,html[data-tono] .side-nav .aibadge{background:var(--accent-2);color:#111}
+html[data-tono] ::selection{background:color-mix(in srgb,var(--cc) 38%,transparent)}
+/* selector */
+.tono-dot{display:block;flex:0 0 auto;width:20px;height:20px;border-radius:50%;background:var(--c)}.set>.tono-dot{width:34px;height:34px}
+.tono-prev{display:flex;flex-direction:column;gap:18px;margin:16px 0 20px;padding:18px 16px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}.tono-prev .msg{animation:none}.tono-prev .md p{margin:0}
+.tonos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 4px}
+.tono{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:6px 0;border-radius:12px;font-size:12px;color:var(--muted);cursor:pointer;transition:color .15s}.tono:hover,.tono.on{color:var(--text)}
+.tono-sw{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--c);color:#111;transition:box-shadow .15s,transform .15s}.tono:active .tono-sw{transform:scale(.94)}
+.tono-sw.mix{background:conic-gradient(#e0445c,#f07f3c,#d8a43c,#2bb684,#1fb8cd,#4a86ff,#a45cf5,#e567ab,#e0445c)}
+.tono-sw svg{width:18px;height:18px;opacity:0}.tono.on .tono-sw svg{opacity:1}.tono.on .tono-sw{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--c)}
+.tono-sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.tono:focus-visible,.tono:focus-within .tono-sw:has(input:focus-visible){outline:2px solid var(--accent-2);outline-offset:3px}
