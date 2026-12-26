@@ -213,9 +213,25 @@ body.side-off .ai-menu{display:grid}
 @media(max-width:860px){.welcome{grid-template-columns:1fr}.wl-r{display:none}.wl-l{padding:48px 26px}}
 
 /* ── Zelda · su agente personal en 3D (zelda/zelda.js) ── */
-.zmark{width:100%;height:100%;scale:1.22}
-.ai-av{width:40px;height:40px;flex:0 0 40px;margin:0 6px 0 2px}
-.msg.ai{grid-template-columns:40px minmax(0,1fr);gap:12px}.msg.ai .ai-avatar{width:40px;height:40px;margin:-4px 0 0}
+/* De cuerpo entero y nítida: se dibuja al doble de tamaño y se muestra a la mitad, sin orilla difuminada */
+.zmark{width:100%;height:100%}
+.zmark canvas{width:200%!important;height:200%!important;transform:scale(.5);transform-origin:0 0}
+.ai-av{width:50px;height:50px;flex:0 0 50px;margin:0 2px 0 0}
+.msg.ai{grid-template-columns:68px minmax(0,1fr);gap:12px}.msg.ai .ai-avatar{width:68px;height:68px;margin:-8px 0 0}
+.msg.ai .ai-mname{font-size:17px;letter-spacing:-.2px;color:var(--text);margin:0 0 4px}
+@media(max-width:700px){.msg.ai{grid-template-columns:56px minmax(0,1fr);gap:10px}.msg.ai .ai-avatar{width:56px;height:56px;margin:-6px 0 0 -4px}}
+/* Zelda escribe: puntitos mientras piensa y la respuesta palabra por palabra */
+.ai-wait{display:flex;align-items:center;gap:10px;min-height:28px}.ai-wait .ai-think{margin:0}
+.ai-dots{display:inline-flex;gap:4px;flex:none}.ai-dots i{width:6px;height:6px;border-radius:50%;background:var(--accent-2);animation:zdot 1.2s ease-in-out infinite}
+.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+@keyframes zdot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-4px)}}
+.writing .w0,.writing .w:not(.in):not(.ya),.writing .ai-act,.writing .ai-mfoot{display:none}
+.writing .w.in,.writing code.in{animation:zword .2s ease-out}
+@keyframes zword{from{opacity:0}}
+.zcur{display:inline-block;width:8px;height:8px;margin-left:5px;border-radius:50%;background:var(--accent-2);vertical-align:.08em}
+.written .ai-act,.written .ai-mfoot{animation:vin .3s var(--ease)}
+.ai-log.still .msg{animation:none}
+@media(prefers-reduced-motion:reduce){.ai-dots i{animation:none}}
 .zhero{width:min(300px,38vh,74vw);height:min(300px,38vh,74vw);cursor:pointer;margin-bottom:-6px}
 .zcore{position:absolute!important;left:50%;top:50%;width:calc(300px*var(--z,.7));height:calc(300px*var(--z,.7));transform:translate(-50%,-50%);cursor:pointer}
 .wl-orb{width:min(420px,82%);filter:none}.wl-orb zelda-bot{width:100%;height:100%;cursor:pointer}
