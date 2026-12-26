@@ -52,7 +52,7 @@
   const bots = () => A.botStats(C().S.events);
   function ctx(q) {
     const c = C();
-    return {name: c.firstName() || 'el usuario', aiName: aiName(), L: c.L, q, events: c.S.events, facts: X.facts, bots: bots(), brains: brainsCtx(), watches: X.watches,
+    return {name: c.firstName() || 'el usuario', aiName: aiName(), L: c.L, q, events: c.S.events, ias: c.S.ias || [], facts: X.facts, bots: bots(), brains: brainsCtx(), watches: X.watches,
       profile: X.core.learned && X.core.learned.text, style: [X.core.instructions, X.core.style].filter(Boolean).join('\n'), gcal: X.core.gcal, gmail: X.core.gmail};
   }
   function stats() {
@@ -640,6 +640,7 @@
       <div class="eyebrow">Tus apps</div><div class="glass list">
         <div class="set"><span class="lg lg-nh" style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:12px">NH</span><span class="bd"><b>Nova Hub</b><small>${st('novahub')}</small></span></div>
         <div class="set"><span class="lg lg-vx" style="width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:12px">VX</span><span class="bd"><b>VORTEX y Nova Bot Lab</b><small>${st('vortex')} · ${bots().length} bots</small></span></div>
+        <a class="set" href="../Neural-Brain-Claude/?view=ias" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="bicon" style="width:34px;height:34px">${ic('spark')}</span><span class="bd"><b>Claude, ChatGPT y Gemini</b><small>${(S.ias || []).length ? `${S.ias.length} conversaciones · última ${C().ago(S.ias[0].at)}. ${esc(aiName())} sabe en qué vas y qué te falta.` : `Conéctalas para que ${esc(aiName())} sepa en qué vas y qué te falta con cada una.`}</small></span>${ic('link')}</a>
         <button class="set" data-ai="openNB"><span class="bicon" style="width:34px;height:34px">${ic('brain')}</span><span class="bd"><b>Neural Brain · tus ${S.brains.length} cerebros</b><small>Su memoria vive ahí. Todo lo que les enseñas y lo que aprenden lo usa ${esc(aiName())}. Toca para abrirlo.</small></span>${ic('link')}</button></div>
       <div class="eyebrow">Avisos</div><div class="glass list"><div class="set"><span class="bicon" style="width:34px;height:34px">${ic('bolt')}</span><span class="bd"><b>Notificaciones</b><small>${perm === 'granted' ? 'Activadas: te avisa de alertas y de tu resumen diario.' : perm === 'denied' ? 'Bloqueadas en el navegador: actívalas en los permisos del sitio.' : perm === 'unsupported' ? 'Este navegador no permite avisos.' : 'Te avisa cuando un informe tiene una alerta.'}</small></span>${perm === 'default' ? '<button class="btn sm" data-ai="notif">Activar</button>' : ''}</div>
         <div class="set"><span class="bicon" style="width:34px;height:34px">${ic('home')}</span><span class="bd"><b>Widget de Zelda</b><small>El de tu pantalla de inicio lee tu resumen y te contesta. Para conectarlo, toca «Conectar» en el widget.</small></span><button class="btn sm" onclick="unlinkZeldaWidgets(this)">Desconectar</button></div></div>

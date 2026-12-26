@@ -270,7 +270,7 @@
       firebase.auth().onAuthStateChanged(u => { S.user = u; S.ready = true; detach(); if (u) attach(); render(); dispatchEvent(new Event('mi-auth')); });
     } catch (e) { S.ready = true; $('#main').innerHTML = `<div class="empty"><b>No pude conectar</b>Revisa tu internet y vuelve a abrir Mi iA.<br><small>${esc(e.message)}</small></div>`; }
   }
-  function detach() { unsubs.forEach(f => { try { f(); } catch {} }); unsubs = []; Object.values(noteUnsubs).forEach(f => { try { f(); } catch {} }); noteUnsubs = {}; S.brains = []; S.notes = {}; S.events = []; S.status = {}; }
+  function detach() { unsubs.forEach(f => { try { f(); } catch {} }); unsubs = []; Object.values(noteUnsubs).forEach(f => { try { f(); } catch {} }); noteUnsubs = {}; S.brains = []; S.notes = {}; S.events = []; S.ev = []; S.ias = []; S.status = {}; }
   let rT = 0; const soft = () => { clearTimeout(rT); rT = setTimeout(() => { if (window.AICore) AICore.paint(); }, 120); };
   function attach() {
     U().set({email: S.user.email || '', name: S.user.displayName || '', seenAt: Date.now()}, {merge: true}).catch(() => {});
@@ -279,7 +279,10 @@
       for (const b of S.brains) if (!noteUnsubs[b.id]) noteUnsubs[b.id] = U().collection('brains').doc(b.id).collection('notes').onSnapshot(s => { S.notes[b.id] = s.docs.map(d => Object.assign({id: d.id}, d.data())); soft(); }, () => {});
       soft(); sideInfo();
     }, e => console.warn(e)));
-    unsubs.push(U().collection('events').orderBy('at', 'desc').limit(S.evLimit).onSnapshot(s => { S.events = s.docs.map(d => Object.assign({id: d.id}, d.data())); soft(); }, () => {}));
+    // Tus recuerdos + lo que avanzas con Claude, ChatGPT y Gemini (cerebro «Mis IAs» de Neural Brain: brains/ias/charlas)
+    const junta = () => { S.events = (S.ev || []).concat(S.ias || []).sort((a, b) => (b.at || 0) - (a.at || 0)); soft(); sideInfo(); };
+    unsubs.push(U().collection('events').orderBy('at', 'desc').limit(S.evLimit).onSnapshot(s => { S.ev = s.docs.map(d => Object.assign({id: d.id}, d.data())); junta(); }, () => {}));
+    unsubs.push(U().collection('brains').doc('ias').collection('charlas').orderBy('at', 'desc').limit(400).onSnapshot(s => { S.ias = s.docs.map(d => Object.assign({}, d.data(), {id: d.id, app: 'ias'})); junta(); }, () => {}));
     unsubs.push(U().collection('settings').doc('connections').onSnapshot(s => { S.conn = Object.assign({novahub: true, vortex: true}, s.data() || {}); soft(); }, () => {}));
     unsubs.push(U().collection('settings').doc('status').onSnapshot(s => { S.status = s.data() || {}; soft(); sideInfo(); }, () => {}));
   }
