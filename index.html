@@ -18,7 +18,7 @@
 <script>
 /* Icono elegido en Conexiones → Icono de la app (por defecto: zelda, su avatar a color) */
 (function () {
-  var ICONS = {zelda: '', 'zelda-bn': 'zelda-bn', burbuja: 'burbuja', neon: 'neon', clasico: 'clasico'};
+  var ICONS = {zelda: '', 'zelda-bn': 'zelda-bn', 'zelda-ilustrada': 'zelda-ilustrada', burbuja: 'burbuja', neon: 'neon', clasico: 'clasico'};
   /* En PC (igual que VORTEX y Nova Hub): al instalar, en la barra de tareas, la pestaña y los favoritos
      de Chrome sale solo el avatar, sin fondo y grande. En el celular todo sigue igual. */
   var PC = (function () { try { var u = navigator.userAgent || '', m = /Android|iPhone|iPad|iPod|Mobile/i.test(u) || (navigator.userAgentData && navigator.userAgentData.mobile) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); return !m && matchMedia('(pointer: fine)').matches; } catch (e) { return false; } })();
@@ -42,7 +42,7 @@
   var KEY = 'mi_ia_icon_v2', cur = 'zelda'; try { cur = localStorage.getItem(KEY) || 'zelda'; } catch (e) {}
   cur = apply(cur);
   window.MiIcon = {
-    list: [['zelda', 'Zelda', 'Tu avatar a color · por defecto'], ['zelda-bn', 'Zelda B/N', 'Tu avatar en blanco y negro'], ['burbuja', 'Burbuja', 'Blanco con antenas de color'], ['neon', 'Neón', 'Aro de luz azul y morado'], ['clasico', 'Clásico', 'Blanco y negro']],
+    list: [['zelda', 'Zelda', 'Tu avatar a color · por defecto'], ['zelda-bn', 'Zelda B/N', 'Tu avatar en blanco y negro'], ['zelda-ilustrada', 'Zelda Ilustrada', 'Tu avatar en dibujo plano'], ['burbuja', 'Burbuja', 'Blanco con antenas de color'], ['neon', 'Neón', 'Aro de luz azul y morado'], ['clasico', 'Clásico', 'Blanco y negro']],
     get: function () { return cur; },
     dir: function () { return ICONS[cur] ? 'icons/' + ICONS[cur] + '/' : 'icons/'; },
     src: function (size, id) { id = id || cur; return (ICONS[id] ? 'icons/' + ICONS[id] + '/' : 'icons/') + 'icon-' + size + '.png?v=7'; },
@@ -69,8 +69,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="base.css?v=22">
-<link rel="stylesheet" href="app.css?v=22">
+<link rel="stylesheet" href="base.css?v=23">
+<link rel="stylesheet" href="app.css?v=23">
 </head>
 <body>
 <div id="app">
@@ -88,9 +88,9 @@
 <script src="../Neural-Brain-Claude/graphs.js"></script>
 <script src="zelda/zelda.js?v=2"></script>
 <script src="voz-limpia.js"></script>
-<script src="shell.js?v=22"></script>
-<script src="mis-llaves.js?v=22"></script>
-<script src="app.js?v=22"></script>
-<script src="widget-link.js?v=22"></script>
+<script src="shell.js?v=23"></script>
+<script src="mis-llaves.js?v=23"></script>
+<script src="app.js?v=23"></script>
+<script src="widget-link.js?v=23"></script>
 </body>
 </html>

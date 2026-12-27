@@ -3,6 +3,7 @@
 
 - zelda (a color) es el icono por defecto: vive en la raíz de icons/ (icon-192.png, etc.).
 - zelda-bn (blanco y negro) vive en icons/zelda-bn/.
+- zelda-ilustrada (dibujo plano de colores) vive en icons/zelda-ilustrada/.
 - burbuja, neon y clasico son los anteriores: sus imágenes ya están hechas y aquí NO se tocan,
   solo se escriben sus manifests. Se eligen en Conexiones → Icono de la app.
 
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ICONS = ROOT / "icons"
 SRC = ICONS / "src"
 DEFAULT = "zelda"
-NUEVOS = ["zelda", "zelda-bn"]
+NUEVOS = ["zelda", "zelda-bn", "zelda-ilustrada"]
 ANTERIORES = ["burbuja", "neon", "clasico"]
 V = "v=7"
 SIZES = (16, 32, 48, 64, 72, 96, 144, 192, 256, 384, 512)
